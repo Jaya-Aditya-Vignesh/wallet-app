@@ -43,14 +43,17 @@ class _AccountsCategoriesScreenState
     bumpDataRevision(ref);
     if (!mounted) return;
     final msg = (result.parentsCreated == 0 && result.subcategoriesLinked == 0)
-        ? 'Categories are already organized into Wallet groups!'
-        : 'Organized ${result.subcategoriesLinked} subcategories into '
-            '${result.parentsCreated} new parent groups.';
+        ? 'Categories are already grouped'
+        : 'Grouped ${result.subcategoriesLinked} subcategories into '
+            '${result.parentsCreated} parent groups';
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final hPad = AppSpacing.pagePadding(width);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Accounts & Categories'),
@@ -58,16 +61,16 @@ class _AccountsCategoriesScreenState
           if (_tabController.index == 1)
             TextButton.icon(
               onPressed: _organizeCategories,
-              icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
-              label: const Text('Organize'),
+              icon: const Icon(Icons.folder_copy_outlined, size: 16),
+              label: const Text('Group'),
             ),
-          const SizedBox(width: 8),
+          SizedBox(width: hPad),
         ],
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
-            Tab(text: 'Accounts', icon: Icon(Icons.account_balance_outlined)),
-            Tab(text: 'Categories', icon: Icon(Icons.category_outlined)),
+            Tab(text: 'Accounts', height: 42),
+            Tab(text: 'Categories', height: 42),
           ],
         ),
       ),
@@ -80,8 +83,11 @@ class _AccountsCategoriesScreenState
             _showCategoryDialog(defaultType: _categoryTypeFilter);
           }
         },
-        icon: const Icon(Icons.add),
-        label: Text(_tabController.index == 0 ? 'Add Account' : 'Add Category'),
+        icon: const Icon(Icons.add_outlined, size: 20),
+        label: Text(
+          _tabController.index == 0 ? 'Add account' : 'Add category',
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+        ),
       ),
       body: TabBarView(
         controller: _tabController,
@@ -120,7 +126,7 @@ class _AccountsCategoriesScreenState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'New Account' : 'Edit Account'),
+          title: Text(existing == null ? 'New account' : 'Edit account'),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: SingleChildScrollView(
@@ -131,22 +137,24 @@ class _AccountsCategoriesScreenState
                     controller: nameCtrl,
                     autofocus: true,
                     decoration: const InputDecoration(
-                      labelText: 'Account Name',
-                      hintText: 'e.g., HDFC Bank, Cash, Credit Card',
+                      labelText: 'Name',
+                      hintText: 'e.g., Main Bank, Cash',
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   DropdownButtonFormField<String>(
-                    initialValue: AppConstants.accountTypes.contains(type) ? type : 'bank',
-                    decoration: const InputDecoration(labelText: 'Account Type'),
+                    initialValue: AppConstants.accountTypes.contains(type)
+                        ? type
+                        : 'bank',
+                    decoration: const InputDecoration(labelText: 'Type'),
                     items: [
                       for (final t in AppConstants.accountTypes)
                         DropdownMenuItem(
                           value: t,
                           child: Row(
                             children: [
-                              Icon(AppConstants.accountTypeIcons[t], size: 18),
-                              const SizedBox(width: 8),
+                              Icon(AppConstants.accountTypeIcons[t], size: 17),
+                              const SizedBox(width: AppSpacing.sm),
                               Text(AppConstants.accountTypeLabels[t] ?? t),
                             ],
                           ),
@@ -156,7 +164,7 @@ class _AccountsCategoriesScreenState
                       if (v != null) setDialogState(() => type = v);
                     },
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   Row(
                     children: [
                       Expanded(
@@ -176,16 +184,18 @@ class _AccountsCategoriesScreenState
                           },
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: TextField(
                           controller: initialCtrl,
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(fontFeatures: kTabularFigures),
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                             signed: true,
                           ),
                           decoration: const InputDecoration(
-                            labelText: 'Initial Balance',
+                            labelText: 'Opening balance',
                           ),
                         ),
                       ),
@@ -272,11 +282,10 @@ class _AccountsCategoriesScreenState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
+          final scheme = Theme.of(ctx).colorScheme;
           final possibleParents = allCategories
               .where((c) =>
-                  c.type == type &&
-                  !c.isSubcategory &&
-                  c.id != existing?.id)
+                  c.type == type && !c.isSubcategory && c.id != existing?.id)
               .toList();
           if (parentId != null &&
               !possibleParents.any((p) => p.id == parentId)) {
@@ -284,108 +293,132 @@ class _AccountsCategoriesScreenState
           }
 
           return AlertDialog(
-            title: Text(existing == null ? 'New Category' : 'Edit Category'),
+            title: Text(existing == null ? 'New category' : 'Edit category'),
             content: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SegmentedButton<String>(
                       segments: const [
                         ButtonSegment(value: 'expense', label: Text('Expense')),
                         ButtonSegment(value: 'income', label: Text('Income')),
                       ],
+                      showSelectedIcon: false,
                       selected: {type},
                       onSelectionChanged: (s) => setDialogState(() {
                         type = s.first;
                         parentId = null;
                       }),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     TextField(
                       controller: nameCtrl,
                       autofocus: true,
                       decoration: const InputDecoration(
-                        labelText: 'Category Name',
-                        hintText: 'e.g., Groceries, Coffee, Salary',
+                        labelText: 'Name',
+                        hintText: 'e.g., Groceries, Salary',
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     DropdownButtonFormField<String?>(
                       key: ValueKey('parent-$type-${parentId ?? 'none'}'),
                       initialValue: parentId,
                       decoration: const InputDecoration(
-                        labelText: 'Parent Category (optional)',
+                        labelText: 'Parent category',
                       ),
                       items: [
                         const DropdownMenuItem(
                           value: null,
-                          child: Text('None (top-level category)'),
+                          child: Text('None (top-level)'),
                         ),
                         for (final p in possibleParents)
                           DropdownMenuItem(value: p.id, child: Text(p.name)),
                       ],
                       onChanged: (v) => setDialogState(() => parentId = v),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppSpacing.lg),
                     Text(
                       'Color',
                       style: Theme.of(ctx).textTheme.labelLarge,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
                       children: [
                         for (final hex in AppConstants.categoryColorHexPalette)
                           InkWell(
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(14),
                             onTap: () => setDialogState(() => colorHex = hex),
                             child: Container(
-                              width: 30,
-                              height: 30,
+                              width: 26,
+                              height: 26,
                               decoration: BoxDecoration(
                                 color: AppConstants.parseColorHex(hex),
                                 shape: BoxShape.circle,
                                 border: colorHex == hex
                                     ? Border.all(
-                                        color: Theme.of(ctx)
-                                            .colorScheme
-                                            .onSurface,
-                                        width: 2.5,
+                                        color: scheme.onSurface,
+                                        width: 2,
                                       )
                                     : null,
                               ),
                               child: colorHex == hex
                                   ? const Icon(
-                                      Icons.check,
+                                      Icons.check_outlined,
                                       color: Colors.white,
-                                      size: 16,
+                                      size: 14,
                                     )
                                   : null,
                             ),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppSpacing.lg),
                     Text(
                       'Icon',
                       style: Theme.of(ctx).textTheme.labelLarge,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                      spacing: AppSpacing.xs + 2,
+                      runSpacing: AppSpacing.xs + 2,
                       children: [
                         for (final entry in AppConstants.categoryIcons.entries)
-                          IconButton.filledTonal(
-                            isSelected: iconKey == entry.key,
-                            tooltip: entry.key,
-                            onPressed: () =>
-                                setDialogState(() => iconKey = entry.key),
-                            icon: Icon(entry.value, size: 20),
+                          Tooltip(
+                            message: entry.key[0].toUpperCase() +
+                                entry.key.substring(1),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(AppRadii.sm),
+                              onTap: () =>
+                                  setDialogState(() => iconKey = entry.key),
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: iconKey == entry.key
+                                      ? scheme.primaryContainer
+                                      : scheme.surfaceContainerLow,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadii.sm),
+                                  border: Border.all(
+                                    color: iconKey == entry.key
+                                        ? scheme.primary
+                                        : scheme.outlineVariant,
+                                  ),
+                                ),
+                                child: Icon(
+                                  entry.value,
+                                  size: 18,
+                                  color: iconKey == entry.key
+                                      ? scheme.primary
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -463,169 +496,200 @@ class _AccountsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final accountsAsync = ref.watch(accountsWithBalancesProvider);
-    final finance = context.financeColors;
+    final scheme = Theme.of(context).colorScheme;
+    final hPad = AppSpacing.pagePadding(MediaQuery.sizeOf(context).width);
+
     return accountsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
       error: (e, _) => Center(child: Text('Error: $e')),
       data: (items) {
         if (items.isEmpty) {
           return Center(
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(AppSpacing.xxl),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     Icons.account_balance_outlined,
-                    size: 52,
-                    color: Theme.of(context).colorScheme.outline,
+                    size: 36,
+                    color: scheme.outline,
                   ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'No accounts yet. Tap "Add Account" to create one.',
-                    textAlign: TextAlign.center,
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    'No accounts yet',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ],
               ),
             ),
           );
         }
+
         final totalBalance =
             items.fold<double>(0.0, (sum, item) => sum + item.balance);
 
-        return Center(
+        return Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 880),
+            constraints:
+                const BoxConstraints(maxWidth: AppSpacing.maxListWidth),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+              padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, 96),
               children: [
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    gradient: LinearGradient(
-                      colors: [finance.heroStart, finance.heroEnd],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Combined Balance',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
+                // Flat summary card matching Dashboard signature style.
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.xl),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Combined balance',
+                                style: Theme.of(context).textTheme.labelLarge,
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              CurrencyFormatter.format(totalBalance),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                fontFeatures: [FontFeature.tabularFigures()],
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                CurrencyFormatter.format(totalBalance),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineMedium
+                                    ?.copyWith(fontFeatures: kTabularFigures),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          '${items.length} ${items.length == 1 ? 'account' : 'accounts'}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12.5,
+                            ],
                           ),
                         ),
-                      ),
+                        Text(
+                          '${items.length} ${items.length == 1 ? 'account' : 'accounts'}',
+                          style:
+                              Theme.of(context).textTheme.labelMedium?.copyWith(
+                                    fontFeatures: kTabularFigures,
+                                  ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                // Grouped ledger list card instead of separate stacked cards.
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < items.length; i++) ...[
+                        Builder(
+                          builder: (context) {
+                            final item = items[i];
+                            final acc = item.account;
+                            final icon = AppConstants.accountTypeIcons[acc.type] ??
+                                Icons.wallet_outlined;
+                            final typeLabel =
+                                AppConstants.accountTypeLabels[acc.type] ??
+                                    acc.type;
+
+                            return InkWell(
+                              onTap: () => onEdit(acc),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.lg,
+                                  vertical: AppSpacing.md + 2,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 32,
+                                      height: 32,
+                                      decoration: BoxDecoration(
+                                        color: scheme.surfaceContainerLow,
+                                        borderRadius:
+                                            BorderRadius.circular(AppRadii.sm),
+                                      ),
+                                      child: Icon(
+                                        icon,
+                                        size: 17,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.md),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            acc.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                          ),
+                                          const SizedBox(height: AppSpacing.xxs),
+                                          Text(
+                                            '$typeLabel · Open ${CurrencyFormatter.format(acc.initialBalance, currency: acc.currency)}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall
+                                                ?.copyWith(
+                                                  fontFeatures: kTabularFigures,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.md),
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Text(
+                                          CurrencyFormatter.format(
+                                            item.balance,
+                                            currency: acc.currency,
+                                          ),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                                color: item.balance < 0
+                                                    ? context
+                                                        .financeColors.expense
+                                                    : scheme.onSurface,
+                                                fontFeatures: kTabularFigures,
+                                              ),
+                                        ),
+                                        const SizedBox(height: AppSpacing.xxs),
+                                        Text(
+                                          acc.currency,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelSmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        if (i < items.length - 1)
+                          const Divider(height: 1, indent: 60),
+                      ],
                     ],
                   ),
                 ),
-                for (var i = 0; i < items.length; i++) ...[
-                  Builder(
-                    builder: (context) {
-                      final item = items[i];
-                      final acc = item.account;
-                      final icon = AppConstants.accountTypeIcons[acc.type] ??
-                          Icons.wallet_outlined;
-                      final typeLabel =
-                          AppConstants.accountTypeLabels[acc.type] ?? acc.type;
-
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Card(
-                          margin: EdgeInsets.zero,
-                          clipBehavior: Clip.antiAlias,
-                          child: ListTile(
-                            onTap: () => onEdit(acc),
-                            leading: CircleAvatar(
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer,
-                              foregroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .onPrimaryContainer,
-                              child: Icon(icon),
-                            ),
-                            title: Text(
-                              acc.name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            subtitle: Text(
-                              '$typeLabel · Initial: ${CurrencyFormatter.format(acc.initialBalance, currency: acc.currency)}',
-                            ),
-                            trailing: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  CurrencyFormatter.format(
-                                    item.balance,
-                                    currency: acc.currency,
-                                  ),
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 15,
-                                    color: item.balance < 0
-                                        ? context.financeColors.expense
-                                        : Theme.of(context)
-                                            .colorScheme
-                                            .onSurface,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  acc.currency,
-                                  style: Theme.of(context).textTheme.labelSmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
               ],
             ),
           ),
@@ -666,14 +730,21 @@ class _CategoriesTabState extends ConsumerState<_CategoriesTab> {
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(categoriesProvider);
     final scheme = Theme.of(context).colorScheme;
+    final hPad = AppSpacing.pagePadding(MediaQuery.sizeOf(context).width);
 
-    return Center(
+    return Align(
+      alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 880),
+        constraints: const BoxConstraints(maxWidth: AppSpacing.maxListWidth),
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              padding: EdgeInsets.fromLTRB(
+                hPad,
+                AppSpacing.lg,
+                hPad,
+                AppSpacing.sm,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -682,20 +753,20 @@ class _CategoriesTabState extends ConsumerState<_CategoriesTab> {
                       ButtonSegment(value: 'expense', label: Text('Expense')),
                       ButtonSegment(value: 'income', label: Text('Income')),
                     ],
+                    showSelectedIcon: false,
                     selected: {widget.typeFilter},
                     onSelectionChanged: (s) => widget.onTypeChanged(s.first),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.md),
                   TextField(
                     controller: _searchController,
                     onChanged: (v) => setState(() => _query = v),
                     decoration: InputDecoration(
-                      hintText: 'Search categories or subcategories...',
-                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      isDense: true,
+                      hintText: 'Search categories…',
+                      prefixIcon: const Icon(Icons.search_outlined, size: 18),
                       suffixIcon: _query.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.close_rounded, size: 18),
+                              icon: const Icon(Icons.close_outlined, size: 18),
                               onPressed: () {
                                 _searchController.clear();
                                 setState(() => _query = '');
@@ -709,7 +780,9 @@ class _CategoriesTabState extends ConsumerState<_CategoriesTab> {
             ),
             Expanded(
               child: categoriesAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => const Center(
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
                 error: (e, _) => Center(child: Text('Error: $e')),
                 data: (all) {
                   final filtered = all
@@ -717,7 +790,10 @@ class _CategoriesTabState extends ConsumerState<_CategoriesTab> {
                       .toList(growable: false);
                   if (filtered.isEmpty) {
                     return Center(
-                      child: Text('No ${widget.typeFilter} categories yet.'),
+                      child: Text(
+                        'No ${widget.typeFilter} categories yet',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     );
                   }
                   final parents = filtered
@@ -745,148 +821,197 @@ class _CategoriesTabState extends ConsumerState<_CategoriesTab> {
                   if (visibleParents.isEmpty) {
                     return Center(
                       child: Text(
-                        'No categories matching "${_query.trim()}".',
-                        style: TextStyle(color: scheme.onSurfaceVariant),
+                        'No categories matching "${_query.trim()}"',
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     );
                   }
 
-                  return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                    itemCount: visibleParents.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, idx) {
-                      final parent = visibleParents[idx];
-                      final allChildren =
-                          childrenByParent[parent.id] ?? const <Category>[];
-                      final children = needle.isEmpty ||
-                              parent.name.toLowerCase().contains(needle)
-                          ? allChildren
-                          : allChildren
-                              .where(
-                                (ch) =>
-                                    ch.name.toLowerCase().contains(needle),
-                              )
-                              .toList(growable: false);
-                      final color = AppConstants.parseColorHex(parent.color);
-
-                      return Card(
-                        margin: EdgeInsets.zero,
+                  return ListView(
+                    padding: EdgeInsets.fromLTRB(hPad, AppSpacing.sm, hPad, 96),
+                    children: [
+                      Card(
                         clipBehavior: Clip.antiAlias,
-                        child: Theme(
-                          data: Theme.of(context).copyWith(
-                            dividerColor: Colors.transparent,
-                          ),
-                          child: ExpansionTile(
-                            initiallyExpanded: needle.isNotEmpty,
-                            leading: CircleAvatar(
-                              backgroundColor: color.withValues(alpha: 0.16),
-                              foregroundColor: color,
-                              child: Icon(AppConstants.iconForKey(parent.icon)),
-                            ),
-                            title: Text(
-                              parent.name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            subtitle: Text(
-                              allChildren.isEmpty
-                                  ? 'No subcategories'
-                                  : '${allChildren.length} ${allChildren.length == 1 ? 'subcategory' : 'subcategories'}',
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: 'Add subcategory',
-                                  onPressed: () =>
-                                      widget.onAddSubcategory(parent),
-                                  icon: const Icon(
-                                    Icons.add_circle_outline,
-                                    size: 20,
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Edit category',
-                                  onPressed: () => widget.onEdit(parent),
-                                  icon: const Icon(
-                                    Icons.edit_outlined,
-                                    size: 18,
-                                  ),
-                                ),
-                                const Icon(Icons.expand_more),
-                              ],
-                            ),
-                            children: [
-                              if (children.isEmpty)
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(72, 0, 16, 12),
-                                  child: Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: TextButton.icon(
-                                      onPressed: () =>
-                                          widget.onAddSubcategory(parent),
-                                      icon: const Icon(Icons.add, size: 16),
-                                      label:
-                                          const Text('Add first subcategory'),
+                        child: Column(
+                          children: [
+                            for (var idx = 0;
+                                idx < visibleParents.length;
+                                idx++) ...[
+                              Builder(
+                                builder: (context) {
+                                  final parent = visibleParents[idx];
+                                  final allChildren =
+                                      childrenByParent[parent.id] ??
+                                          const <Category>[];
+                                  final children = needle.isEmpty ||
+                                          parent.name
+                                              .toLowerCase()
+                                              .contains(needle)
+                                      ? allChildren
+                                      : allChildren
+                                          .where(
+                                            (ch) => ch.name
+                                                .toLowerCase()
+                                                .contains(needle),
+                                          )
+                                          .toList(growable: false);
+                                  final color =
+                                      AppConstants.parseColorHex(parent.color);
+
+                                  return Theme(
+                                    data: Theme.of(context).copyWith(
+                                      dividerColor: Colors.transparent,
                                     ),
-                                  ),
-                                )
-                              else
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                                  child: Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      for (final child in children)
-                                        ActionChip(
-                                          avatar: CircleAvatar(
-                                            radius: 12,
-                                            backgroundColor:
-                                                AppConstants.parseColorHex(
-                                              child.color,
-                                            ).withValues(alpha: 0.16),
-                                            foregroundColor:
-                                                AppConstants.parseColorHex(
-                                              child.color,
+                                    child: ExpansionTile(
+                                      initiallyExpanded: needle.isNotEmpty,
+                                      tilePadding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.lg,
+                                        vertical: AppSpacing.xxs,
+                                      ),
+                                      leading: Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          Container(
+                                            width: 30,
+                                            height: 30,
+                                            decoration: BoxDecoration(
+                                              color: scheme.surfaceContainerLow,
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                AppRadii.sm,
+                                              ),
                                             ),
                                             child: Icon(
                                               AppConstants.iconForKey(
-                                                child.icon,
+                                                parent.icon,
                                               ),
-                                              size: 13,
+                                              size: 16,
+                                              color: scheme.onSurfaceVariant,
                                             ),
                                           ),
-                                          label: Text(child.name),
-                                          onPressed: () => widget.onEdit(child),
-                                        ),
-                                      ActionChip(
-                                        avatar: Icon(
-                                          Icons.add_rounded,
-                                          size: 16,
-                                          color: scheme.primary,
-                                        ),
-                                        label: Text(
-                                          'Add',
-                                          style: TextStyle(
-                                            color: scheme.primary,
-                                            fontWeight: FontWeight.w600,
+                                          Positioned(
+                                            right: -2,
+                                            bottom: -2,
+                                            child: Container(
+                                              width: 8,
+                                              height: 8,
+                                              decoration: BoxDecoration(
+                                                color: color,
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                  color: scheme.surface,
+                                                  width: 1.5,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      title: Text(
+                                        parent.name,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                      ),
+                                      subtitle: Text(
+                                        allChildren.isEmpty
+                                            ? 'No subcategories'
+                                            : '${allChildren.length} ${allChildren.length == 1 ? 'subcategory' : 'subcategories'}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall
+                                            ?.copyWith(
+                                              fontFeatures: kTabularFigures,
+                                            ),
+                                      ),
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            tooltip: 'Edit category',
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            onPressed: () =>
+                                                widget.onEdit(parent),
+                                            icon: const Icon(
+                                              Icons.edit_outlined,
+                                              size: 17,
+                                            ),
+                                          ),
+                                          const Icon(
+                                            Icons.expand_more_outlined,
+                                            size: 18,
+                                          ),
+                                        ],
+                                      ),
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            58,
+                                            0,
+                                            AppSpacing.lg,
+                                            AppSpacing.md,
+                                          ),
+                                          child: Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: Wrap(
+                                              spacing: AppSpacing.sm,
+                                              runSpacing: AppSpacing.sm,
+                                              children: [
+                                                for (final child in children)
+                                                  ActionChip(
+                                                    avatar: Container(
+                                                      width: 7,
+                                                      height: 7,
+                                                      decoration: BoxDecoration(
+                                                        color: AppConstants
+                                                            .parseColorHex(
+                                                          child.color,
+                                                          fallback: color,
+                                                        ),
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                    ),
+                                                    label: Text(child.name),
+                                                    onPressed: () =>
+                                                        widget.onEdit(child),
+                                                  ),
+                                                ActionChip(
+                                                  avatar: Icon(
+                                                    Icons.add_outlined,
+                                                    size: 15,
+                                                    color: scheme.primary,
+                                                  ),
+                                                  label: Text(
+                                                    'Subcategory',
+                                                    style: TextStyle(
+                                                      color: scheme.primary,
+                                                    ),
+                                                  ),
+                                                  onPressed: () =>
+                                                      widget.onAddSubcategory(
+                                                    parent,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                        onPressed: () =>
-                                            widget.onAddSubcategory(parent),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                              if (idx < visibleParents.length - 1)
+                                const Divider(height: 1, indent: 58),
                             ],
-                          ),
+                          ],
                         ),
-                      );
-                    },
+                      ),
+                    ],
                   );
                 },
               ),

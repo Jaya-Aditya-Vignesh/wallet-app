@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants.dart';
+import '../../core/theme.dart';
 import '../../data/models/category.dart';
 import '../../providers/app_providers.dart';
 
@@ -29,18 +30,13 @@ String formatCategoryBreadcrumb(
   return category.name;
 }
 
-/// Opens a friendly two-step searchable Category & Subcategory picker modal.
-///
-/// - When [type] is `'expense'` or `'income'`, shows only categories of that type.
-/// - When [type] is `null`, shows categories of all types (for Dashboard filter).
-/// - When [allowQuickCreate] is true, users can create a new category or
-///   subcategory without leaving the transaction form.
+/// Opens a two-step searchable Category & Subcategory picker modal.
 Future<CategoryPickResult?> showCategoryPickerModal(
   BuildContext context, {
   required String? type,
   String? selectedCategoryId,
   String emptyOptionLabel = 'Uncategorized',
-  String title = 'Select Category',
+  String title = 'Select category',
   bool allowQuickCreate = true,
 }) async {
   final isWide = MediaQuery.sizeOf(context).width >= 680;
@@ -57,10 +53,10 @@ Future<CategoryPickResult?> showCategoryPickerModal(
     return showDialog<CategoryPickResult>(
       context: context,
       builder: (_) => Dialog(
-        insetPadding: const EdgeInsets.all(24),
+        insetPadding: const EdgeInsets.all(AppSpacing.xxl),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 680),
+          constraints: const BoxConstraints(maxWidth: 500, maxHeight: 640),
           child: body,
         ),
       ),
@@ -122,7 +118,9 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
     final selId = widget.selectedCategoryId;
     if (selId == null) return;
     final sel = byId[selId];
-    if (sel != null && sel.parentId != null && byId.containsKey(sel.parentId)) {
+    if (sel != null &&
+        sel.parentId != null &&
+        byId.containsKey(sel.parentId)) {
       _activeParentId = sel.parentId;
     }
   }
@@ -135,7 +133,7 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
     final created = await showDialog<Category>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(parentId == null ? 'New Category' : 'New Subcategory'),
+        title: Text(parentId == null ? 'New category' : 'New subcategory'),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
           child: TextField(
@@ -175,7 +173,7 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
               );
               if (ctx.mounted) Navigator.of(ctx).pop(cat);
             },
-            child: const Text('Create & Select'),
+            child: const Text('Create'),
           ),
         ],
       ),
@@ -220,7 +218,9 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
     final scheme = Theme.of(context).colorScheme;
 
     return categoriesAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
       error: (e, _) => Center(child: Text('Could not load categories: $e')),
       data: (all) {
         final filtered = widget.type == null
@@ -256,44 +256,28 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
             // Header
             Padding(
               padding: EdgeInsets.fromLTRB(
-                20,
-                widget.isDialog ? 16 : 4,
-                12,
-                10,
+                AppSpacing.lg,
+                widget.isDialog ? AppSpacing.md : AppSpacing.xs,
+                AppSpacing.sm,
+                AppSpacing.sm,
               ),
               child: Row(
                 children: [
                   if (activeParent != null && !isSearching)
                     IconButton(
-                      tooltip: 'Back to all categories',
-                      icon: const Icon(Icons.arrow_back_rounded),
+                      tooltip: 'Back',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.arrow_back_outlined, size: 18),
                       onPressed: () => setState(() => _activeParentId = null),
                     ),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          activeParent != null && !isSearching
-                              ? activeParent.name
-                              : widget.title,
-                          style:
-                              Theme.of(context).textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.3,
-                                  ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (activeParent != null && !isSearching)
-                          Text(
-                            'Choose a subcategory or general',
-                            style:
-                                Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                          ),
-                      ],
+                    child: Text(
+                      activeParent != null && !isSearching
+                          ? activeParent.name
+                          : widget.title,
+                      style: Theme.of(context).textTheme.titleLarge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (widget.allowQuickCreate && widget.type != null)
@@ -302,7 +286,7 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
                         parentId: isSearching ? null : activeParent?.id,
                         defaultType: activeParent?.type ?? widget.type!,
                       ),
-                      icon: const Icon(Icons.add_rounded, size: 18),
+                      icon: const Icon(Icons.add_outlined, size: 16),
                       label: Text(
                         activeParent != null && !isSearching
                             ? 'Subcategory'
@@ -311,8 +295,10 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
                     ),
                   if (widget.isDialog)
                     IconButton(
+                      tooltip: 'Close',
+                      visualDensity: VisualDensity.compact,
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(Icons.close_outlined, size: 18),
                     ),
                 ],
               ),
@@ -320,17 +306,21 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
 
             // Search bar
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.md,
+              ),
               child: TextField(
                 controller: _searchController,
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
-                  hintText: 'Search categories or subcategories...',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                  isDense: true,
+                  hintText: 'Search categories…',
+                  prefixIcon: const Icon(Icons.search_outlined, size: 18),
                   suffixIcon: _query.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18),
+                          icon: const Icon(Icons.close_outlined, size: 16),
                           onPressed: () {
                             _searchController.clear();
                             setState(() => _query = '');
@@ -340,12 +330,12 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
                 ),
               ),
             ),
-            const Divider(height: 1),
+            Divider(height: 1, color: scheme.outlineVariant),
 
             // Content body
             Expanded(
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
+                duration: const Duration(milliseconds: 160),
                 child: isSearching
                     ? _buildSearchResults(filtered, byId, scheme)
                     : activeParent != null
@@ -382,20 +372,11 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
       return Center(
         key: const ValueKey('search-empty'),
         child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.search_off_rounded, size: 44, color: scheme.outline),
-              const SizedBox(height: 10),
-              Text(
-                'No matching categories for "${_query.trim()}"',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-              ),
-            ],
+          padding: const EdgeInsets.all(AppSpacing.xxl),
+          child: Text(
+            'No categories matching "${_query.trim()}"',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
       );
@@ -403,9 +384,9 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
 
     return ListView.separated(
       key: const ValueKey('search-results'),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       itemCount: matches.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 6),
+      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.xs + 2),
       itemBuilder: (context, idx) {
         final cat = matches[idx];
         final parent = cat.parentId != null ? byId[cat.parentId!] : null;
@@ -413,42 +394,35 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
         final selected = widget.selectedCategoryId == cat.id;
 
         return Material(
-          color: selected
-              ? color.withValues(alpha: 0.14)
-              : scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(14),
+          color: selected ? scheme.primaryContainer : scheme.surface,
+          borderRadius: BorderRadius.circular(AppRadii.md),
           child: ListTile(
+            dense: true,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadii.md),
               side: BorderSide(
-                color: selected
-                    ? color
-                    : scheme.outlineVariant.withValues(alpha: 0.35),
-                width: selected ? 1.6 : 1,
+                color: selected ? scheme.primary : scheme.outlineVariant,
               ),
             ),
             onTap: () => Navigator.of(context).pop(CategoryPickResult(cat.id)),
-            leading: CircleAvatar(
-              backgroundColor: color.withValues(alpha: 0.16),
-              foregroundColor: color,
-              child: Icon(AppConstants.iconForKey(cat.icon), size: 20),
-            ),
+            leading: _CategoryIconBadge(iconKey: cat.icon, color: color),
             title: Text(
               cat.name,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: parent != null
-                ? Text(
-                    parent.name,
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  )
-                : Text(
-                    'Parent category',
-                    style: TextStyle(color: scheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w500,
                   ),
+            ),
+            subtitle: Text(
+              parent != null ? parent.name : 'Category',
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
             trailing: selected
-                ? Icon(Icons.check_circle_rounded, color: color)
-                : const Icon(Icons.chevron_right_rounded, size: 18),
+                ? Icon(Icons.check_outlined, size: 18, color: scheme.primary)
+                : Icon(
+                    Icons.chevron_right_outlined,
+                    size: 16,
+                    color: scheme.outline,
+                  ),
           ),
         );
       },
@@ -463,49 +437,55 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
     return CustomScrollView(
       key: const ValueKey('parent-grid'),
       slivers: [
-        // Optional "Uncategorized" / "All Categories" row
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
           sliver: SliverToBoxAdapter(
             child: InkWell(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadii.md),
               onTap: () =>
                   Navigator.of(context).pop(const CategoryPickResult(null)),
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm + 2,
+                ),
                 decoration: BoxDecoration(
                   color: widget.selectedCategoryId == null
-                      ? scheme.primaryContainer.withValues(alpha: 0.65)
-                      : scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(14),
+                      ? scheme.primaryContainer
+                      : scheme.surface,
+                  borderRadius: BorderRadius.circular(AppRadii.md),
                   border: Border.all(
                     color: widget.selectedCategoryId == null
                         ? scheme.primary
-                        : scheme.outlineVariant.withValues(alpha: 0.4),
-                    width: widget.selectedCategoryId == null ? 1.5 : 1,
+                        : scheme.outlineVariant,
                   ),
                 ),
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 17,
-                      backgroundColor: scheme.surfaceContainerHighest,
-                      foregroundColor: scheme.onSurfaceVariant,
-                      child: const Icon(Icons.layers_clear_outlined, size: 18),
+                    Icon(
+                      Icons.layers_clear_outlined,
+                      size: 17,
+                      color: scheme.onSurfaceVariant,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Text(
                         widget.emptyOptionLabel,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
                       ),
                     ),
                     if (widget.selectedCategoryId == null)
                       Icon(
-                        Icons.check_circle_rounded,
+                        Icons.check_outlined,
                         color: scheme.primary,
-                        size: 20,
+                        size: 17,
                       ),
                   ],
                 ),
@@ -513,30 +493,34 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
             ),
           ),
         ),
-
         if (parents.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Center(
               child: Text(
-                'No categories yet. Tap "New" to add one.',
-                style: TextStyle(color: scheme.onSurfaceVariant),
+                'No categories yet',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
             sliver: SliverLayoutBuilder(
               builder: (context, constraints) {
                 final crossAxisCount =
-                    constraints.crossAxisExtent >= 420 ? 3 : 2;
+                    constraints.crossAxisExtent >= 400 ? 3 : 2;
                 return SliverGrid(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: crossAxisCount,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: crossAxisCount == 3 ? 1.06 : 1.32,
+                    mainAxisSpacing: AppSpacing.sm,
+                    crossAxisSpacing: AppSpacing.sm,
+                    childAspectRatio: crossAxisCount == 3 ? 1.15 : 1.5,
                   ),
                   delegate: SliverChildBuilderDelegate(
                     (context, idx) {
@@ -552,9 +536,9 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
 
                       return Material(
                         color: isSelected
-                            ? color.withValues(alpha: 0.14)
-                            : scheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(16),
+                            ? scheme.primaryContainer
+                            : scheme.surface,
+                        borderRadius: BorderRadius.circular(AppRadii.lg),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: () {
@@ -566,76 +550,48 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
                             }
                           },
                           child: Container(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.all(AppSpacing.md),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(AppRadii.lg),
                               border: Border.all(
                                 color: isSelected
-                                    ? color
-                                    : scheme.outlineVariant
-                                        .withValues(alpha: 0.4),
-                                width: isSelected ? 1.8 : 1,
+                                    ? scheme.primary
+                                    : scheme.outlineVariant,
                               ),
                             ),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 22,
-                                      backgroundColor:
-                                          color.withValues(alpha: 0.16),
-                                      foregroundColor: color,
-                                      child: Icon(
-                                        AppConstants.iconForKey(parent.icon),
-                                        size: 22,
-                                      ),
-                                    ),
-                                    if (subList.isNotEmpty)
-                                      Positioned(
-                                        right: -5,
-                                        bottom: -3,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 5,
-                                            vertical: 1.5,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: scheme.surface,
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                            border: Border.all(
-                                              color: color.withValues(
-                                                alpha: 0.65,
-                                              ),
-                                            ),
-                                          ),
-                                          child: Text(
-                                            '${subList.length}',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w800,
-                                              color: color,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
+                                _CategoryIconBadge(
+                                  iconKey: parent.icon,
+                                  color: color,
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: AppSpacing.sm),
                                 Text(
                                   parent.name,
                                   textAlign: TextAlign.center,
-                                  maxLines: 2,
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12.5,
-                                    height: 1.15,
-                                  ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(
+                                        color: scheme.onSurface,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                 ),
+                                if (subList.isNotEmpty) ...[
+                                  const SizedBox(height: AppSpacing.xxs),
+                                  Text(
+                                    '${subList.length} sub',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          fontFeatures: kTabularFigures,
+                                        ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -662,97 +618,140 @@ class _CategoryPickerSheetState extends ConsumerState<_CategoryPickerSheet> {
 
     return ListView(
       key: ValueKey('sub-${parent.id}'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
-        // General parent option
         Material(
-          color: parentSelected
-              ? parentColor.withValues(alpha: 0.14)
-              : scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
+          color: parentSelected ? scheme.primaryContainer : scheme.surface,
+          borderRadius: BorderRadius.circular(AppRadii.lg),
           child: ListTile(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppRadii.lg),
               side: BorderSide(
-                color: parentSelected
-                    ? parentColor
-                    : scheme.outlineVariant.withValues(alpha: 0.4),
-                width: parentSelected ? 1.8 : 1,
+                color: parentSelected ? scheme.primary : scheme.outlineVariant,
               ),
             ),
             onTap: () => Navigator.of(context).pop(CategoryPickResult(parent.id)),
-            leading: CircleAvatar(
-              backgroundColor: parentColor.withValues(alpha: 0.18),
-              foregroundColor: parentColor,
-              child: Icon(AppConstants.iconForKey(parent.icon), size: 22),
+            leading: _CategoryIconBadge(
+              iconKey: parent.icon,
+              color: parentColor,
             ),
             title: Text(
               parent.name,
-              style: const TextStyle(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
             ),
-            subtitle: const Text('General (no specific subcategory)'),
+            subtitle: const Text('General'),
             trailing: parentSelected
-                ? Icon(Icons.check_circle_rounded, color: parentColor)
-                : const Icon(Icons.chevron_right_rounded),
+                ? Icon(Icons.check_outlined, size: 18, color: scheme.primary)
+                : Icon(
+                    Icons.chevron_right_outlined,
+                    size: 16,
+                    color: scheme.outline,
+                  ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          padding: const EdgeInsets.only(
+            left: AppSpacing.xs,
+            bottom: AppSpacing.sm,
+          ),
           child: Text(
             'Subcategories (${subcategories.length})',
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
+                  fontFeatures: kTabularFigures,
                 ),
           ),
         ),
-        for (final sub in subcategories) ...[
-          Builder(
-            builder: (context) {
-              final color = AppConstants.parseColorHex(
-                sub.color,
-                fallback: parentColor,
-              );
-              final selected = widget.selectedCategoryId == sub.id;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
-                  color: selected
-                      ? color.withValues(alpha: 0.14)
-                      : scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(14),
-                  child: ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                        color: selected
-                            ? color
-                            : scheme.outlineVariant.withValues(alpha: 0.35),
-                        width: selected ? 1.8 : 1,
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < subcategories.length; i++) ...[
+                Builder(
+                  builder: (context) {
+                    final sub = subcategories[i];
+                    final color = AppConstants.parseColorHex(
+                      sub.color,
+                      fallback: parentColor,
+                    );
+                    final selected = widget.selectedCategoryId == sub.id;
+                    return ListTile(
+                      dense: true,
+                      tileColor:
+                          selected ? scheme.primaryContainer : scheme.surface,
+                      onTap: () =>
+                          Navigator.of(context).pop(CategoryPickResult(sub.id)),
+                      leading: _CategoryIconBadge(
+                        iconKey: sub.icon,
+                        color: color,
                       ),
-                    ),
-                    onTap: () =>
-                        Navigator.of(context).pop(CategoryPickResult(sub.id)),
-                    leading: CircleAvatar(
-                      radius: 18,
-                      backgroundColor: color.withValues(alpha: 0.15),
-                      foregroundColor: color,
-                      child: Icon(AppConstants.iconForKey(sub.icon), size: 19),
-                    ),
-                    title: Text(
-                      sub.name,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    trailing: selected
-                        ? Icon(Icons.check_circle_rounded, color: color)
-                        : null,
-                  ),
+                      title: Text(
+                        sub.name,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                      ),
+                      trailing: selected
+                          ? Icon(
+                              Icons.check_outlined,
+                              size: 18,
+                              color: scheme.primary,
+                            )
+                          : null,
+                    );
+                  },
                 ),
-              );
-            },
+                if (i < subcategories.length - 1)
+                  const Divider(height: 1, indent: 56),
+              ],
+            ],
           ),
-        ],
+        ),
+      ],
+    );
+  }
+}
+
+class _CategoryIconBadge extends StatelessWidget {
+  const _CategoryIconBadge({required this.iconKey, required this.color});
+
+  final String? iconKey;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+          ),
+          child: Icon(
+            AppConstants.iconForKey(iconKey),
+            size: 16,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        Positioned(
+          right: -2,
+          bottom: -2,
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(color: scheme.surface, width: 1.5),
+            ),
+          ),
+        ),
       ],
     );
   }

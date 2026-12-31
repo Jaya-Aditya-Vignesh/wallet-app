@@ -313,7 +313,11 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
                     '${AppConstants.accountTypeLabels[acc.type] ?? acc.type} · ${acc.currency}',
                   ),
                   trailing: acc.id == currentId
-                      ? Icon(Icons.check_circle_rounded, color: scheme.primary)
+                      ? Icon(
+                          Icons.check_outlined,
+                          size: 18,
+                          color: scheme.primary,
+                        )
                       : null,
                   onTap: () => Navigator.of(ctx).pop(acc.id),
                 ),
@@ -554,11 +558,6 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
         : _mode == 'transfer'
             ? finance.transfer
             : finance.expense;
-    final accentBg = _mode == 'income'
-        ? finance.incomeContainer
-        : _mode == 'transfer'
-            ? finance.transferContainer
-            : finance.expenseContainer;
 
     final modeLabel = _mode == 'income'
         ? 'Income'
@@ -589,31 +588,34 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
           // Header
           Padding(
             padding: EdgeInsets.fromLTRB(
-              20,
-              widget.isDialog ? 16 : 4,
-              12,
-              10,
+              AppSpacing.lg,
+              widget.isDialog ? AppSpacing.md : AppSpacing.xs,
+              AppSpacing.sm,
+              AppSpacing.sm,
             ),
             child: Row(
               children: [
                 Text(
-                  widget.existing == null ? 'Add Record' : 'Edit Record',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
-                      ),
+                  widget.existing == null ? 'Add record' : 'Edit record',
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const Spacer(),
                 if (widget.existing != null)
                   IconButton(
-                    tooltip: 'Delete record',
-                    icon: Icon(Icons.delete_outline_rounded, color: scheme.error),
+                    tooltip: 'Delete',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.delete_outline,
+                      size: 19,
+                      color: scheme.error,
+                    ),
                     onPressed: _delete,
                   ),
                 IconButton(
                   tooltip: 'Close',
+                  visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const Icon(Icons.close_outlined, size: 19),
                 ),
               ],
             ),
@@ -622,174 +624,174 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
           // Scrollable Form Body
           Expanded(
             child: !_initialized
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : SingleChildScrollView(
                     padding: EdgeInsets.fromLTRB(
-                      16,
+                      AppSpacing.lg,
                       0,
-                      16,
-                      MediaQuery.viewInsetsOf(context).bottom + 20,
+                      AppSpacing.lg,
+                      MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // 1. Mode Switcher + Hero Amount Panel
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
-                          decoration: BoxDecoration(
-                            color: accentBg,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(
-                              color: accentColor.withValues(alpha: 0.28),
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              _ModeToggleBar(
-                                selectedMode: _mode,
-                                onChanged: (nextMode) {
-                                  if (_mode == nextMode) return;
-                                  setState(() {
-                                    _mode = nextMode;
-                                    _categoryId = null;
-                                  });
-                                },
-                              ),
-                              const SizedBox(height: 16),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  const SizedBox(width: 40),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _amountController,
-                                      textAlign: TextAlign.center,
-                                      keyboardType:
-                                          const TextInputType.numberWithOptions(
-                                        decimal: true,
+                        // 1. Flat Mode Switcher + Amount Card
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: Column(
+                              children: [
+                                _ModeToggleBar(
+                                  selectedMode: _mode,
+                                  onChanged: (nextMode) {
+                                    if (_mode == nextMode) return;
+                                    setState(() {
+                                      _mode = nextMode;
+                                      _categoryId = null;
+                                    });
+                                  },
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                                Stack(
+                                  alignment: Alignment.centerRight,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 40,
                                       ),
-                                      onChanged: (_) => setState(() {}),
-                                      style: TextStyle(
-                                        fontSize: 40,
-                                        height: 1.1,
-                                        fontWeight: FontWeight.w800,
-                                        color: accentColor,
-                                        letterSpacing: -1.0,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
-                                      decoration: InputDecoration(
-                                        hintText: '0',
-                                        hintStyle: TextStyle(
-                                          color:
-                                              accentColor.withValues(alpha: 0.35),
-                                          fontWeight: FontWeight.w800,
+                                      child: TextField(
+                                        controller: _amountController,
+                                        textAlign: TextAlign.center,
+                                        keyboardType: const TextInputType
+                                            .numberWithOptions(
+                                          decimal: true,
                                         ),
-                                        prefixText: '$currencySymbol ',
-                                        prefixStyle: TextStyle(
-                                          fontSize: 28,
+                                        onChanged: (_) => setState(() {}),
+                                        style: TextStyle(
+                                          fontSize: 36,
+                                          height: 1.15,
                                           fontWeight: FontWeight.w700,
-                                          color: accentColor
-                                              .withValues(alpha: 0.78),
+                                          color: accentColor,
+                                          letterSpacing: -0.8,
+                                          fontFeatures: kTabularFigures,
                                         ),
-                                        filled: false,
-                                        border: InputBorder.none,
-                                        enabledBorder: InputBorder.none,
-                                        focusedBorder: InputBorder.none,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                          vertical: 6,
+                                        decoration: InputDecoration(
+                                          hintText: '0',
+                                          hintStyle: TextStyle(
+                                            color: scheme.outline,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                          prefixText: '$currencySymbol ',
+                                          prefixStyle: TextStyle(
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.w600,
+                                            color: accentColor.withValues(
+                                              alpha: 0.75,
+                                            ),
+                                          ),
+                                          filled: false,
+                                          border: InputBorder.none,
+                                          enabledBorder: InputBorder.none,
+                                          focusedBorder: InputBorder.none,
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                            vertical: AppSpacing.xs + 2,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                  IconButton.filledTonal(
-                                    tooltip: _showNumpad
-                                        ? 'Hide calculator'
-                                        : 'Quick calculator',
-                                    style: IconButton.styleFrom(
-                                      backgroundColor:
-                                          accentColor.withValues(alpha: 0.14),
-                                      foregroundColor: accentColor,
+                                    IconButton(
+                                      tooltip: _showNumpad
+                                          ? 'Hide calculator'
+                                          : 'Calculator',
+                                      visualDensity: VisualDensity.compact,
+                                      style: IconButton.styleFrom(
+                                        backgroundColor: _showNumpad
+                                            ? scheme.primaryContainer
+                                            : scheme.surfaceContainerLow,
+                                        foregroundColor: _showNumpad
+                                            ? scheme.primary
+                                            : scheme.onSurfaceVariant,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadii.sm,
+                                          ),
+                                        ),
+                                      ),
+                                      icon: Icon(
+                                        _showNumpad
+                                            ? Icons.keyboard_hide_outlined
+                                            : Icons.calculate_outlined,
+                                        size: 18,
+                                      ),
+                                      onPressed: () => setState(
+                                        () => _showNumpad = !_showNumpad,
+                                      ),
                                     ),
-                                    icon: Icon(
-                                      _showNumpad
-                                          ? Icons.keyboard_hide_outlined
-                                          : Icons.calculate_outlined,
-                                      size: 20,
-                                    ),
-                                    onPressed: () => setState(
-                                      () => _showNumpad = !_showNumpad,
-                                    ),
+                                  ],
+                                ),
+                                if (liveEvaluated != null) ...[
+                                  const SizedBox(height: AppSpacing.xxs),
+                                  Text(
+                                    '= ${CurrencyFormatter.format(liveEvaluated, currency: activeCurrency)}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: accentColor,
+                                          fontWeight: FontWeight.w600,
+                                          fontFeatures: kTabularFigures,
+                                        ),
                                   ),
                                 ],
-                              ),
-                              if (liveEvaluated != null) ...[
-                                const SizedBox(height: 2),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 3,
+                                if (_showNumpad) ...[
+                                  const SizedBox(height: AppSpacing.md),
+                                  _QuickNumpad(
+                                    accentColor: accentColor,
+                                    onKey: _onNumpadKey,
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: accentColor.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    '= ${CurrencyFormatter.format(liveEvaluated, currency: activeCurrency)}',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: accentColor,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ),
+                                ],
                               ],
-                              if (_showNumpad) ...[
-                                const SizedBox(height: 12),
-                                _QuickNumpad(
-                                  accentColor: accentColor,
-                                  onKey: _onNumpadKey,
-                                ),
-                              ],
-                            ],
+                            ),
                           ),
                         ),
 
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.lg),
 
                         // Warning if no accounts
                         if (accounts.isEmpty) ...[
-                          Card(
-                            color: scheme.errorContainer,
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.info_outline_rounded,
-                                    color: scheme.onErrorContainer,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      'Create an account in the Accounts tab first to start recording transactions.',
-                                      style: TextStyle(
-                                        color: scheme.onErrorContainer,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: finance.expenseContainer,
+                              borderRadius: BorderRadius.circular(AppRadii.md),
+                              border: Border.all(
+                                color: scheme.error.withValues(alpha: 0.35),
                               ),
                             ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.info_outline,
+                                  size: 18,
+                                  color: scheme.error,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    'Create an account first to save records.',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(color: scheme.error),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppSpacing.lg),
                         ],
 
                         // 2. Account & Category Section (grouped card)
@@ -918,7 +920,8 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
                                                         ),
                                               style: const TextStyle(
                                                 fontWeight: FontWeight.w600,
-                                                fontSize: 14.5,
+                                                fontSize: 13.5,
+                                                fontFeatures: kTabularFigures,
                                               ),
                                             ),
                                           ],
@@ -929,9 +932,9 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
                                         selected: isToday,
                                         onTap: () => _setQuickDate(now),
                                       ),
-                                      const SizedBox(width: 6),
+                                      const SizedBox(width: AppSpacing.xs + 2),
                                       _TinyDatePill(
-                                        label: 'Yest.',
+                                        label: 'Yesterday',
                                         selected: isYesterday,
                                         onTap: () => _setQuickDate(
                                           now.subtract(
@@ -1012,8 +1015,8 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
                         const SizedBox(height: 16),
 
                         // 5. Payment Method Chips
-                        const _SectionLabel(label: 'Payment Method'),
-                        const SizedBox(height: 6),
+                        const _SectionLabel(label: 'Payment method'),
+                        const SizedBox(height: AppSpacing.xs + 2),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
@@ -1021,6 +1024,7 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
                               for (final method in AppConstants.paymentTypes) ...[
                                 ChoiceChip(
                                   label: Text(method),
+                                  showCheckmark: false,
                                   selected: _paymentType == method,
                                   onSelected: (selected) {
                                     setState(() {
@@ -1028,28 +1032,31 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
                                     });
                                   },
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: AppSpacing.sm),
                               ],
                             ],
                           ),
                         ),
 
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.lg),
 
                         // 6. Labels / Tags
-                        const _SectionLabel(label: 'Labels / Tags'),
-                        const SizedBox(height: 6),
+                        const _SectionLabel(label: 'Labels'),
+                        const SizedBox(height: AppSpacing.xs + 2),
                         TextField(
                           controller: _labelInputController,
                           onSubmitted: _addLabel,
                           decoration: InputDecoration(
-                            hintText: 'Add label (e.g., trip, work) and hit Enter',
+                            hintText: 'Add label (e.g., trip, work)',
                             prefixIcon:
-                                const Icon(Icons.tag_rounded, size: 19),
+                                const Icon(Icons.tag_outlined, size: 18),
                             isDense: true,
                             suffixIcon: IconButton(
                               tooltip: 'Add label',
-                              icon: const Icon(Icons.add_circle_outline_rounded),
+                              icon: const Icon(
+                                Icons.add_circle_outline,
+                                size: 18,
+                              ),
                               onPressed: () =>
                                   _addLabel(_labelInputController.text),
                             ),
@@ -1101,13 +1108,16 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
 
           // Sticky Footer Save Bar
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
             decoration: BoxDecoration(
-              color: Theme.of(context).cardTheme.color ?? scheme.surface,
+              color: scheme.surface,
               border: Border(
-                top: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.4),
-                ),
+                top: BorderSide(color: scheme.outlineVariant),
               ),
             ),
             child: SafeArea(
@@ -1120,26 +1130,26 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
                       child: const Text('Cancel'),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     flex: 2,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: accentColor,
                         foregroundColor: Colors.white,
-                        minimumSize: const Size.fromHeight(48),
+                        minimumSize: const Size.fromHeight(44),
                       ),
                       onPressed: _saving || accounts.isEmpty ? null : _save,
                       icon: _saving
                           ? const SizedBox(
-                              width: 18,
-                              height: 18,
+                              width: 16,
+                              height: 16,
                               child: CircularProgressIndicator(
-                                strokeWidth: 2,
+                                strokeWidth: 1.8,
                                 color: Colors.white,
                               ),
                             )
-                          : const Icon(Icons.check_rounded),
+                          : const Icon(Icons.check_outlined, size: 18),
                       label: Text(
                         widget.existing == null
                             ? 'Save $modeLabel'
@@ -1174,64 +1184,77 @@ class _ModeToggleBar extends StatelessWidget {
       (
         id: 'expense',
         label: 'Expense',
-        icon: Icons.north_east_rounded,
+        icon: Icons.north_east_outlined,
         color: finance.expense,
       ),
       (
         id: 'income',
         label: 'Income',
-        icon: Icons.south_west_rounded,
+        icon: Icons.south_west_outlined,
         color: finance.income,
       ),
       (
         id: 'transfer',
         label: 'Transfer',
-        icon: Icons.swap_horiz_rounded,
+        icon: Icons.swap_horiz_outlined,
         color: finance.transfer,
       ),
     ];
 
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: scheme.surface.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(14),
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(
         children: [
           for (final m in modes)
             Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(m.id),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  decoration: BoxDecoration(
-                    color: selectedMode == m.id ? m.color : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        m.icon,
-                        size: 16,
-                        color: selectedMode == m.id
-                            ? Colors.white
-                            : scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        m.label,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                  onTap: () => onChanged(m.id),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color:
+                          selectedMode == m.id ? scheme.surface : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadii.sm),
+                      border: selectedMode == m.id
+                          ? Border.all(color: m.color.withValues(alpha: 0.45))
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          m.icon,
+                          size: 14,
                           color: selectedMode == m.id
-                              ? Colors.white
+                              ? m.color
                               : scheme.onSurfaceVariant,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          m.label,
+                          style: TextStyle(
+                            fontWeight: selectedMode == m.id
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            fontSize: 12.5,
+                            color: selectedMode == m.id
+                                ? m.color
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1369,7 +1392,7 @@ class _TransferAccountsCard extends StatelessWidget {
                   radius: 18,
                   backgroundColor: finance.expenseContainer,
                   foregroundColor: finance.expense,
-                  child: const Icon(Icons.north_east_rounded, size: 18),
+                  child: const Icon(Icons.north_east_outlined, size: 17),
                 ),
                 title: Text(
                   fromAccount?.name ?? 'Select source account',
@@ -1390,7 +1413,7 @@ class _TransferAccountsCard extends StatelessWidget {
                   radius: 18,
                   backgroundColor: finance.incomeContainer,
                   foregroundColor: finance.income,
-                  child: const Icon(Icons.south_west_rounded, size: 18),
+                  child: const Icon(Icons.south_west_outlined, size: 17),
                 ),
                 title: Text(
                   toAccount?.name ?? 'Select destination account',
@@ -1409,7 +1432,7 @@ class _TransferAccountsCard extends StatelessWidget {
             child: IconButton.filledTonal(
               tooltip: 'Swap accounts',
               onPressed: onSwap,
-              icon: const Icon(Icons.swap_vert_rounded),
+              icon: const Icon(Icons.swap_vert_outlined, size: 18),
             ),
           ),
         ],
@@ -1445,7 +1468,7 @@ class _SelectorTile extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         subtitle: Text(label, style: TextStyle(color: scheme.onSurfaceVariant)),
-        trailing: const Icon(Icons.keyboard_arrow_down_rounded),
+        trailing: const Icon(Icons.keyboard_arrow_down_outlined, size: 18),
       ),
     );
   }
@@ -1478,35 +1501,50 @@ class _CategorySelectorCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: hasCategory
-              ? color.withValues(alpha: 0.55)
-              : scheme.outlineVariant.withValues(alpha: 0.55),
-          width: hasCategory ? 1.5 : 1,
-        ),
-      ),
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.md,
+          ),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 21,
-                backgroundColor: hasCategory
-                    ? color.withValues(alpha: 0.16)
-                    : scheme.surfaceContainerHighest,
-                foregroundColor: color,
-                child: Icon(
-                  hasCategory
-                      ? AppConstants.iconForKey(category!.icon)
-                      : Icons.grid_view_rounded,
-                  size: 21,
-                ),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(AppRadii.sm),
+                    ),
+                    child: Icon(
+                      hasCategory
+                          ? AppConstants.iconForKey(category!.icon)
+                          : Icons.category_outlined,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (hasCategory)
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: scheme.surface, width: 1.5),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: hasCategory
                     ? Column(
@@ -1515,57 +1553,39 @@ class _CategorySelectorCard extends StatelessWidget {
                           if (parentCategory != null)
                             Text(
                               parentCategory!.name,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: scheme.onSurfaceVariant,
-                              ),
+                              style: Theme.of(context).textTheme.labelSmall,
                             ),
                           Text(
                             category!.name,
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w700,
-                            ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(fontWeight: FontWeight.w500),
                           ),
                         ],
                       )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Choose category',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
+                    : Text(
+                        'Select category',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
-                          ),
-                          Text(
-                            'Tap to browse categories & subcategories',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: scheme.onSurfaceVariant.withValues(
-                                alpha: 0.8,
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
               ),
               if (onClear != null)
                 IconButton(
-                  tooltip: 'Clear category',
+                  tooltip: 'Clear',
+                  visualDensity: VisualDensity.compact,
                   icon: Icon(
-                    Icons.close_rounded,
-                    size: 19,
+                    Icons.close_outlined,
+                    size: 17,
                     color: scheme.onSurfaceVariant,
                   ),
                   onPressed: onClear,
                 ),
               Icon(
-                Icons.chevron_right_rounded,
-                color: scheme.onSurfaceVariant,
+                Icons.chevron_right_outlined,
+                size: 18,
+                color: scheme.outline,
               ),
             ],
           ),
@@ -1589,23 +1609,30 @@ class _TinyDatePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color:
-              selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-            color: selected
-                ? scheme.onPrimaryContainer
-                : scheme.onSurfaceVariant,
+    return Material(
+      color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(AppRadii.sm),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            border: Border.all(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: selected ? scheme.primary : scheme.onSurfaceVariant,
+            ),
           ),
         ),
       ),
@@ -1634,22 +1661,26 @@ class _QuickNumpad extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.all(AppSpacing.xs),
       decoration: BoxDecoration(
-        color: scheme.surface.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(16),
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         children: [
           for (final row in _rows)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2.5),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
               child: Row(
                 children: [
                   for (final key in row)
                     Expanded(
+                      flex: row.length == 2 ? 2 : 1,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xxs,
+                        ),
                         child: _buildKey(context, key, scheme),
                       ),
                     ),
@@ -1669,35 +1700,40 @@ class _QuickNumpad extends StatelessWidget {
     final bg = isEquals
         ? accentColor
         : isClear
-            ? scheme.errorContainer
+            ? scheme.surface
             : isOperator
-                ? accentColor.withValues(alpha: 0.14)
-                : scheme.surfaceContainerLow;
+                ? scheme.surfaceContainer
+                : scheme.surface;
     final fg = isEquals
         ? Colors.white
         : isClear
-            ? scheme.onErrorContainer
+            ? scheme.error
             : isOperator
                 ? accentColor
                 : scheme.onSurface;
 
     return Material(
       color: bg,
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(AppRadii.sm),
       child: InkWell(
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: BorderRadius.circular(AppRadii.sm),
         onTap: () => onKey(key),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadii.sm),
+            border: isEquals ? null : Border.all(color: scheme.outlineVariant),
+          ),
           child: Center(
             child: key == '⌫'
-                ? Icon(Icons.backspace_outlined, size: 18, color: fg)
+                ? Icon(Icons.backspace_outlined, size: 17, color: fg)
                 : Text(
                     key,
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                       color: fg,
+                      fontFeatures: kTabularFigures,
                     ),
                   ),
           ),

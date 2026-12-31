@@ -83,7 +83,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
+    final isDesktop = width >= AppConstants.desktopBreakpoint;
     final isWide = width >= 980;
+    final hPad = AppSpacing.pagePadding(width);
+
     final netWorthAsync = ref.watch(totalNetWorthProvider);
     final accountsAsync = ref.watch(accountsWithBalancesProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
@@ -92,6 +95,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final filter = ref.watch(transactionFilterProvider);
     final labelsAsync = ref.watch(allLabelsProvider);
     final syncState = ref.watch(syncControllerProvider);
+    final scheme = Theme.of(context).colorScheme;
 
     final accountsById = <String, Account>{
       for (final a in accountsAsync.valueOrNull ?? const <AccountWithBalance>[])
@@ -106,14 +110,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         title: const Text('Dashboard'),
         actions: [
           IconButton(
-            tooltip: 'Change theme',
-            onPressed: () => showThemePickerSheet(context),
-            icon: const Icon(Icons.palette_outlined),
-          ),
-          IconButton(
             tooltip: Theme.of(context).brightness == Brightness.dark
-                ? 'Switch to light mode'
-                : 'Switch to dark mode',
+                ? 'Light mode'
+                : 'Dark mode',
             onPressed: () => ref
                 .read(themeSettingsProvider.notifier)
                 .toggleDarkLight(Theme.of(context).brightness),
@@ -123,18 +122,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   : Icons.dark_mode_outlined,
             ),
           ),
-          const SizedBox(width: 4),
-          _SyncStatusChip(
-            syncState: syncState,
-            onPressed: () {
-              if (syncState.auth.isSignedIn) {
-                ref.read(syncControllerProvider.notifier).syncNow();
-              } else {
-                widget.onOpenSettings();
-              }
-            },
-          ),
-          const SizedBox(width: 12),
+          // Desktop already has Theme and Sync controls in the NavigationRail.
+          if (!isDesktop) ...[
+            IconButton(
+              tooltip: 'Theme',
+              onPressed: () => showThemePickerSheet(context),
+              icon: const Icon(Icons.palette_outlined),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            _SyncStatusChip(
+              syncState: syncState,
+              onPressed: () {
+                if (syncState.auth.isSignedIn) {
+                  ref.read(syncControllerProvider.notifier).syncNow();
+                } else {
+                  widget.onOpenSettings();
+                }
+              },
+            ),
+          ],
+          SizedBox(width: hPad),
         ],
       ),
       body: RefreshIndicator(
@@ -146,325 +153,337 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         },
         child: CustomScrollView(
           slivers: [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                isWide ? 24 : 16,
-                8,
-                isWide ? 24 : 16,
-                16,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _NetWorthHeroCard(
-                      netWorth: netWorthAsync.valueOrNull ?? 0.0,
-                      monthIncome: monthSummaryAsync.valueOrNull?.income ?? 0.0,
-                      monthExpense: monthSummaryAsync.valueOrNull?.expense ?? 0.0,
-                      accountCount: accountsAsync.valueOrNull?.length ?? 0,
-                      onAddRecord: widget.onAddTransaction,
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Accounts',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                        if (filter.accountId != null)
-                          TextButton(
-                            onPressed: () {
-                              ref.read(transactionFilterProvider.notifier).state =
-                                  filter.copyWith(clearAccountId: true);
-                            },
-                            child: const Text('Show All'),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    accountsAsync.when(
-                      loading: () => const SizedBox(
-                        height: 104,
-                        child: Center(child: CircularProgressIndicator()),
+            SliverConstrainedCrossAxis(
+              maxExtent: AppSpacing.maxDashboardWidth,
+              sliver: SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  hPad,
+                  AppSpacing.lg,
+                  hPad,
+                  AppSpacing.md,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _NetWorthSummaryCard(
+                        netWorth: netWorthAsync.valueOrNull ?? 0.0,
+                        monthIncome:
+                            monthSummaryAsync.valueOrNull?.income ?? 0.0,
+                        monthExpense:
+                            monthSummaryAsync.valueOrNull?.expense ?? 0.0,
+                        accountCount: accountsAsync.valueOrNull?.length ?? 0,
                       ),
-                      error: (e, _) => Text('Failed to load accounts: $e'),
-                      data: (items) {
-                        if (items.isEmpty) {
-                          return _EmptyAccountsHint(
-                            onAdd: widget.onAddTransaction,
-                          );
-                        }
-                        if (isWide) {
-                          return Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            children: [
-                              for (final item in items)
-                                SizedBox(
-                                  width: 220,
+                      const SizedBox(height: AppSpacing.xxl),
+                      Row(
+                        children: [
+                          Text(
+                            'Accounts',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const Spacer(),
+                          if (filter.accountId != null)
+                            TextButton(
+                              onPressed: () {
+                                ref
+                                    .read(transactionFilterProvider.notifier)
+                                    .state = filter.copyWith(
+                                  clearAccountId: true,
+                                );
+                              },
+                              child: const Text('Show all'),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      accountsAsync.when(
+                        loading: () => const SizedBox(
+                          height: 88,
+                          child: Center(
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                        error: (e, _) => Text('Failed to load accounts: $e'),
+                        data: (items) {
+                          if (items.isEmpty) {
+                            return _EmptyAccountsHint(
+                              onAdd: widget.onAddTransaction,
+                            );
+                          }
+                          if (isWide) {
+                            return LayoutBuilder(
+                              builder: (context, constraints) {
+                                final cols = constraints.maxWidth >= 820
+                                    ? 4
+                                    : (constraints.maxWidth >= 560 ? 3 : 2);
+                                const gap = AppSpacing.md;
+                                final cardWidth =
+                                    (constraints.maxWidth - gap * (cols - 1)) /
+                                        cols;
+                                return Wrap(
+                                  spacing: gap,
+                                  runSpacing: gap,
+                                  children: [
+                                    for (final item in items)
+                                      SizedBox(
+                                        width: cardWidth,
+                                        child: _AccountCard(
+                                          item: item,
+                                          selected:
+                                              filter.accountId == item.account.id,
+                                          onTap: () => _toggleAccountFilter(
+                                            item.account.id,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                );
+                              },
+                            );
+                          }
+                          return SizedBox(
+                            height: 104,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: items.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: AppSpacing.sm),
+                              itemBuilder: (_, idx) {
+                                final item = items[idx];
+                                return SizedBox(
+                                  width: 168,
                                   child: _AccountCard(
                                     item: item,
-                                    selected: filter.accountId == item.account.id,
-                                    onTap: () {
-                                      final current =
-                                          ref.read(transactionFilterProvider);
-                                      ref
-                                          .read(transactionFilterProvider.notifier)
-                                          .state = current.accountId ==
-                                              item.account.id
-                                          ? current.copyWith(clearAccountId: true)
-                                          : current.copyWith(
-                                              accountId: item.account.id,
-                                            );
-                                    },
+                                    selected:
+                                        filter.accountId == item.account.id,
+                                    onTap: () =>
+                                        _toggleAccountFilter(item.account.id),
                                   ),
-                                ),
-                            ],
-                          );
-                        }
-                        return SizedBox(
-                          height: 106,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: items.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(width: 10),
-                            itemBuilder: (_, idx) {
-                              final item = items[idx];
-                              return SizedBox(
-                                width: 176,
-                                child: _AccountCard(
-                                  item: item,
-                                  selected: filter.accountId == item.account.id,
-                                  onTap: () {
-                                    final current =
-                                        ref.read(transactionFilterProvider);
-                                    ref
-                                        .read(transactionFilterProvider.notifier)
-                                        .state = current.accountId ==
-                                            item.account.id
-                                        ? current.copyWith(clearAccountId: true)
-                                        : current.copyWith(
-                                            accountId: item.account.id,
-                                          );
-                                  },
-                                ),
-                              );
-                            },
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Transactions',
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                        ),
-                        if (transactionsAsync.valueOrNull != null)
-                          Text(
-                            '${transactionsAsync.valueOrNull!.length} ${transactionsAsync.valueOrNull!.length == 1 ? 'record' : 'records'}',
-                            style:
-                                Theme.of(context).textTheme.labelMedium?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant,
-                                    ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    _FilterBar(
-                      searchController: _searchController,
-                      filter: filter,
-                      accounts: accountsAsync.valueOrNull
-                              ?.map((e) => e.account)
-                              .toList() ??
-                          const [],
-                      categories: categoriesAsync.valueOrNull ?? const [],
-                      labels: labelsAsync.valueOrNull ?? const [],
-                      onSearchChanged: (value) {
-                        ref.read(transactionFilterProvider.notifier).state =
-                            ref.read(transactionFilterProvider).copyWith(
-                                  search: value,
                                 );
-                      },
-                      onPickDateRange: _pickDateRange,
-                      onFilterChanged: (updated) {
-                        ref.read(transactionFilterProvider.notifier).state =
-                            updated;
-                      },
-                      onClearAll: () {
-                        _searchController.clear();
-                        ref.read(transactionFilterProvider.notifier).state =
-                            const TransactionFilter();
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                  ],
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.xxl),
+                      Row(
+                        children: [
+                          Text(
+                            'Transactions',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const Spacer(),
+                          if (transactionsAsync.valueOrNull != null)
+                            Text(
+                              '${transactionsAsync.valueOrNull!.length} '
+                              '${transactionsAsync.valueOrNull!.length == 1 ? 'record' : 'records'}',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelMedium
+                                  ?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontFeatures: kTabularFigures,
+                                  ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _FilterBar(
+                        searchController: _searchController,
+                        filter: filter,
+                        accounts: accountsAsync.valueOrNull
+                                ?.map((e) => e.account)
+                                .toList() ??
+                            const [],
+                        categories: categoriesAsync.valueOrNull ?? const [],
+                        labels: labelsAsync.valueOrNull ?? const [],
+                        onSearchChanged: (value) {
+                          ref.read(transactionFilterProvider.notifier).state =
+                              ref.read(transactionFilterProvider).copyWith(
+                                    search: value,
+                                  );
+                        },
+                        onPickDateRange: _pickDateRange,
+                        onFilterChanged: (updated) {
+                          ref.read(transactionFilterProvider.notifier).state =
+                              updated;
+                        },
+                        onClearAll: () {
+                          _searchController.clear();
+                          ref.read(transactionFilterProvider.notifier).state =
+                              const TransactionFilter();
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
             transactionsAsync.when(
               loading: () => const SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.all(40),
-                  child: Center(child: CircularProgressIndicator()),
+                  padding: EdgeInsets.all(AppSpacing.xxxl),
+                  child: Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 ),
               ),
               error: (e, _) => SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: EdgeInsets.all(hPad),
                   child: Text('Failed to load transactions: $e'),
                 ),
               ),
               data: (records) {
                 if (records.isEmpty) {
-                  return SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 48,
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.receipt_long_outlined,
-                            size: 52,
-                            color: Theme.of(context).colorScheme.outline,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            filter.hasActiveFilters
-                                ? 'No transactions match your filters'
-                                : 'No transactions yet',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            filter.hasActiveFilters
-                                ? 'Try clearing filters or broadening your date range.'
-                                : 'Add a record manually or import a Wallet CSV/XLSX in Settings.',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                ),
-                          ),
-                          const SizedBox(height: 16),
-                          if (filter.hasActiveFilters)
-                            OutlinedButton.icon(
-                              onPressed: () {
-                                _searchController.clear();
-                                ref
-                                    .read(transactionFilterProvider.notifier)
-                                    .state = const TransactionFilter();
-                              },
-                              icon: const Icon(Icons.clear_all_rounded),
-                              label: const Text('Clear Filters'),
-                            )
-                          else
-                            FilledButton.icon(
-                              onPressed: widget.onAddTransaction,
-                              icon: const Icon(Icons.add_rounded),
-                              label: const Text('Add First Record'),
+                  return SliverConstrainedCrossAxis(
+                    maxExtent: AppSpacing.maxDashboardWidth,
+                    sliver: SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: hPad,
+                          vertical: AppSpacing.xxxl,
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.receipt_long_outlined,
+                              size: 36,
+                              color: scheme.outline,
                             ),
-                        ],
+                            const SizedBox(height: AppSpacing.md),
+                            Text(
+                              filter.hasActiveFilters
+                                  ? 'No matching records'
+                                  : 'No transactions yet',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              filter.hasActiveFilters
+                                  ? 'Adjust filters or date range.'
+                                  : 'Add a record or import a file in Settings.',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+                            if (filter.hasActiveFilters)
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  _searchController.clear();
+                                  ref
+                                      .read(transactionFilterProvider.notifier)
+                                      .state = const TransactionFilter();
+                                },
+                                icon: const Icon(
+                                  Icons.clear_all_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Clear filters'),
+                              )
+                            else
+                              FilledButton.icon(
+                                onPressed: widget.onAddTransaction,
+                                icon: const Icon(Icons.add_outlined, size: 18),
+                                label: const Text('Add record'),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   );
                 }
 
                 final grouped = _groupByDate(records);
-                return SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    isWide ? 24 : 16,
-                    0,
-                    isWide ? 24 : 16,
-                    96,
-                  ),
-                  sliver: SliverList.builder(
-                    itemCount: grouped.length,
-                    itemBuilder: (context, idx) {
-                      final entry = grouped[idx];
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  entry.label,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelLarge
-                                      ?.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                ),
-                                if (entry.netNonTransfer != 0)
+                return SliverConstrainedCrossAxis(
+                  maxExtent: AppSpacing.maxDashboardWidth,
+                  sliver: SliverPadding(
+                    padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 96),
+                    sliver: SliverList.builder(
+                      itemCount: grouped.length,
+                      itemBuilder: (context, idx) {
+                        final entry = grouped[idx];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Trailing padding matches _TransactionTile so numeric
+                            // totals align on the exact same right edge rail.
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.lg,
+                                AppSpacing.lg,
+                                AppSpacing.lg,
+                                AppSpacing.sm,
+                              ),
+                              child: Row(
+                                children: [
                                   Text(
-                                    CurrencyFormatter.format(
-                                      entry.netNonTransfer,
-                                      showSign: true,
-                                    ),
+                                    entry.label,
                                     style: Theme.of(context)
                                         .textTheme
-                                        .labelMedium
+                                        .labelLarge
                                         ?.copyWith(
-                                          color: entry.netNonTransfer >= 0
-                                              ? context.financeColors.income
-                                              : context.financeColors.expense,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
+                                          color: scheme.onSurfaceVariant,
+                                          fontFeatures: kTabularFigures,
                                         ),
                                   ),
-                              ],
-                            ),
-                          ),
-                          Card(
-                            margin: EdgeInsets.zero,
-                            child: Column(
-                              children: [
-                                for (var i = 0; i < entry.items.length; i++) ...[
-                                  _TransactionTile(
-                                    record: entry.items[i],
-                                    account: accountsById[entry.items[i].accountId],
-                                    category: entry.items[i].categoryId != null
-                                        ? categoriesById[
-                                            entry.items[i].categoryId]
-                                        : null,
-                                    categoriesById: categoriesById,
-                                    onTap: () => showTransactionFormModal(
-                                      context,
-                                      ref,
-                                      existing: entry.items[i],
+                                  const Spacer(),
+                                  if (entry.netNonTransfer != 0)
+                                    Text(
+                                      CurrencyFormatter.format(
+                                        entry.netNonTransfer,
+                                        showSign: true,
+                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: entry.netNonTransfer >= 0
+                                                ? context.financeColors.income
+                                                : context.financeColors.expense,
+                                            fontFeatures: kTabularFigures,
+                                          ),
                                     ),
-                                  ),
-                                  if (i < entry.items.length - 1)
-                                    const Divider(height: 1, indent: 68),
                                 ],
-                              ],
+                              ),
                             ),
-                          ),
-                        ],
-                      );
-                    },
+                            Card(
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                children: [
+                                  for (var i = 0;
+                                      i < entry.items.length;
+                                      i++) ...[
+                                    _TransactionTile(
+                                      record: entry.items[i],
+                                      account:
+                                          accountsById[entry.items[i].accountId],
+                                      category:
+                                          entry.items[i].categoryId != null
+                                              ? categoriesById[
+                                                  entry.items[i].categoryId]
+                                              : null,
+                                      categoriesById: categoriesById,
+                                      onTap: () => showTransactionFormModal(
+                                        context,
+                                        ref,
+                                        existing: entry.items[i],
+                                      ),
+                                    ),
+                                    if (i < entry.items.length - 1)
+                                      const Divider(
+                                        height: 1,
+                                        indent: 58,
+                                      ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 );
               },
@@ -473,6 +492,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ),
       ),
     );
+  }
+
+  void _toggleAccountFilter(String accountId) {
+    final current = ref.read(transactionFilterProvider);
+    ref.read(transactionFilterProvider.notifier).state =
+        current.accountId == accountId
+            ? current.copyWith(clearAccountId: true)
+            : current.copyWith(accountId: accountId);
   }
 
   List<_DateGroup> _groupByDate(List<TransactionRecord> records) {
@@ -530,144 +557,164 @@ class _SyncStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final finance = context.financeColors;
     final isError = syncState.lastError != null;
     final busy = syncState.isSyncing || syncState.isAuthenticating;
+
+    final dotColor = isError
+        ? scheme.error
+        : syncState.auth.isSignedIn
+            ? finance.income
+            : scheme.outline;
+
     final label = syncState.isAuthenticating
-        ? 'Signing in...'
+        ? 'Signing in'
         : syncState.isSyncing
-            ? 'Syncing...'
+            ? 'Syncing'
             : !syncState.auth.isSignedIn
                 ? 'Offline'
                 : isError
-                    ? 'Retry Sync'
+                    ? 'Retry'
                     : syncState.lastSyncedAtMs != null
-                        ? 'Synced ${DateFormat('HH:mm').format(DateTime.fromMillisecondsSinceEpoch(syncState.lastSyncedAtMs!, isUtc: true).toLocal())}'
-                        : 'Sync Now';
+                        ? DateFormat('HH:mm').format(
+                            DateTime.fromMillisecondsSinceEpoch(
+                              syncState.lastSyncedAtMs!,
+                              isUtc: true,
+                            ).toLocal(),
+                          )
+                        : 'Sync';
 
-    return ActionChip(
-      avatar: busy
-          ? const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Icon(
-              !syncState.auth.isSignedIn
-                  ? Icons.cloud_off_outlined
-                  : isError
-                      ? Icons.sync_problem_outlined
-                      : Icons.sync,
-              size: 16,
-              color: isError ? Theme.of(context).colorScheme.error : null,
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadii.sm),
+      onTap: busy ? null : onPressed,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm + 2,
+          vertical: AppSpacing.xs + 2,
+        ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadii.sm),
+          border: Border.all(
+            color: isError ? scheme.error.withValues(alpha: 0.5) : scheme.outlineVariant,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (busy)
+              const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 1.8),
+              )
+            else
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            const SizedBox(width: AppSpacing.xs + 2),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: isError ? scheme.error : scheme.onSurface,
+                    fontFeatures: kTabularFigures,
+                  ),
             ),
-      label: Text(label),
-      onPressed: busy ? null : onPressed,
+          ],
+        ),
+      ),
     );
   }
 }
 
-class _NetWorthHeroCard extends StatelessWidget {
-  const _NetWorthHeroCard({
+class _NetWorthSummaryCard extends StatelessWidget {
+  const _NetWorthSummaryCard({
     required this.netWorth,
     required this.monthIncome,
     required this.monthExpense,
     required this.accountCount,
-    required this.onAddRecord,
   });
 
   final double netWorth;
   final double monthIncome;
   final double monthExpense;
   final int accountCount;
-  final VoidCallback onAddRecord;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final finance = context.financeColors;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          colors: [finance.heroStart, finance.heroEnd],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: finance.heroStart.withValues(alpha: 0.25),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+    final monthNet = monthIncome - monthExpense;
+
+    return Card(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Text(
-                'Total Net Worth',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      fontWeight: FontWeight.w500,
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Net worth',
+                      style: Theme.of(context).textTheme.labelLarge,
                     ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(20),
+                    const Spacer(),
+                    Text(
+                      '$accountCount ${accountCount == 1 ? 'account' : 'accounts'}',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            fontFeatures: kTabularFigures,
+                          ),
+                    ),
+                  ],
                 ),
-                child: Text(
-                  '$accountCount ${accountCount == 1 ? 'account' : 'accounts'}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
+                const SizedBox(height: AppSpacing.xs + 2),
+                Text(
+                  CurrencyFormatter.format(netWorth),
+                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                        fontFeatures: kTabularFigures,
+                      ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            CurrencyFormatter.format(netWorth),
-            style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.8,
-              fontFeatures: const [FontFeature.tabularFigures()],
+              ],
             ),
           ),
-          const SizedBox(height: 18),
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            children: [
-              _HeroMetricPill(
-                icon: Icons.south_west_rounded,
-                label: 'Month Income',
-                value: CurrencyFormatter.format(monthIncome),
-              ),
-              _HeroMetricPill(
-                icon: Icons.north_east_rounded,
-                label: 'Month Expense',
-                value: CurrencyFormatter.format(monthExpense),
-              ),
-              _HeroMetricPill(
-                icon: (monthIncome - monthExpense) >= 0
-                    ? Icons.trending_up_rounded
-                    : Icons.trending_down_rounded,
-                label: 'Month Net',
-                value: CurrencyFormatter.format(
-                  monthIncome - monthExpense,
-                  showSign: true,
+          Divider(height: 1, color: scheme.outlineVariant),
+          IntrinsicHeight(
+            child: Row(
+              children: [
+                Expanded(
+                  child: _SummaryMetricCell(
+                    label: 'Income',
+                    value: CurrencyFormatter.format(monthIncome),
+                    valueColor: finance.income,
+                  ),
                 ),
-              ),
-            ],
+                VerticalDivider(width: 1, color: scheme.outlineVariant),
+                Expanded(
+                  child: _SummaryMetricCell(
+                    label: 'Expense',
+                    value: CurrencyFormatter.format(monthExpense),
+                    valueColor: finance.expense,
+                  ),
+                ),
+                VerticalDivider(width: 1, color: scheme.outlineVariant),
+                Expanded(
+                  child: _SummaryMetricCell(
+                    label: 'Month net',
+                    value: CurrencyFormatter.format(monthNet, showSign: true),
+                    valueColor:
+                        monthNet >= 0 ? finance.income : finance.expense,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -675,50 +722,44 @@ class _NetWorthHeroCard extends StatelessWidget {
   }
 }
 
-class _HeroMetricPill extends StatelessWidget {
-  const _HeroMetricPill({
-    required this.icon,
+class _SummaryMetricCell extends StatelessWidget {
+  const _SummaryMetricCell({
     required this.label,
     required this.value,
+    required this.valueColor,
   });
 
-  final IconData icon;
   final String label;
   final String value;
+  final Color valueColor;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(12),
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: Colors.white, size: 16),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  fontSize: 11,
-                ),
-              ),
-              Text(
-                value,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: valueColor,
+                    fontFeatures: kTabularFigures,
+                  ),
+            ),
           ),
         ],
       ),
@@ -745,76 +786,69 @@ class _AccountCard extends StatelessWidget {
     final typeLabel =
         AppConstants.accountTypeLabels[item.account.type] ?? item.account.type;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: selected
-              ? scheme.primary
-              : scheme.outlineVariant.withValues(alpha: 0.45),
-          width: selected ? 2 : 1,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      decoration: BoxDecoration(
+        color: selected ? scheme.primaryContainer : scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+        border: Border.all(
+          color: selected ? scheme.primary : scheme.outlineVariant,
+          width: 1,
         ),
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? scheme.primary.withValues(alpha: 0.16)
-                          : scheme.primaryContainer.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(10),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: 16,
+                      color:
+                          selected ? scheme.primary : scheme.onSurfaceVariant,
                     ),
-                    child: Icon(icon, size: 16, color: scheme.primary),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      item.account.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        item.account.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                CurrencyFormatter.format(
-                  item.balance,
-                  currency: item.account.currency,
+                  ],
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: item.balance < 0
-                      ? context.financeColors.expense
-                      : scheme.onSurface,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  CurrencyFormatter.format(
+                    item.balance,
+                    currency: item.account.currency,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: item.balance < 0
+                            ? context.financeColors.expense
+                            : scheme.onSurface,
+                        fontFeatures: kTabularFigures,
+                      ),
                 ),
-              ),
-              Text(
-                '$typeLabel · ${item.account.currency}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-              ),
-            ],
+                Text(
+                  '$typeLabel · ${item.account.currency}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -830,19 +864,23 @@ class _EmptyAccountsHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
         child: Row(
           children: [
             Icon(
               Icons.account_balance_outlined,
-              color: Theme.of(context).colorScheme.primary,
+              size: 18,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(width: 12),
-            const Expanded(
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
               child: Text(
-                'Create an account in Accounts tab or import a Wallet export in Settings.',
+                'No accounts yet',
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
             TextButton(onPressed: onAdd, child: const Text('Add')),
@@ -888,10 +926,14 @@ class _FilterBar extends StatelessWidget {
     if (renderBox == null || overlay == null) return null;
     final position = RelativeRect.fromRect(
       Rect.fromPoints(
-        renderBox.localToGlobal(Offset(0, renderBox.size.height),
-            ancestor: overlay),
-        renderBox.localToGlobal(renderBox.size.bottomRight(Offset.zero),
-            ancestor: overlay),
+        renderBox.localToGlobal(
+          Offset(0, renderBox.size.height + AppSpacing.xs),
+          ancestor: overlay,
+        ),
+        renderBox.localToGlobal(
+          renderBox.size.bottomRight(Offset.zero),
+          ancestor: overlay,
+        ),
       ),
       Offset.zero & overlay.size,
     );
@@ -902,25 +944,28 @@ class _FilterBar extends StatelessWidget {
         for (final item in items)
           PopupMenuItem<String>(
             value: item.value,
+            height: 40,
             child: Row(
               children: [
-                Icon(
-                  item.selected
-                      ? Icons.check_rounded
-                      : Icons.circle_outlined,
-                  size: 17,
-                  color: item.selected
-                      ? Theme.of(chipContext).colorScheme.primary
-                      : Colors.transparent,
+                SizedBox(
+                  width: 18,
+                  child: item.selected
+                      ? Icon(
+                          Icons.check_outlined,
+                          size: 16,
+                          color: Theme.of(chipContext).colorScheme.primary,
+                        )
+                      : null,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Flexible(
                   child: Text(
                     item.label,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
+                      fontSize: 13.5,
                       fontWeight:
-                          item.selected ? FontWeight.w700 : FontWeight.w500,
+                          item.selected ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
                 ),
@@ -936,7 +981,7 @@ class _FilterBar extends StatelessWidget {
     final dateLabel = filter.startDateMs != null && filter.endDateMs != null
         ? '${DateFormat('d MMM').format(DateTime.fromMillisecondsSinceEpoch(filter.startDateMs!, isUtc: true).toLocal())} – '
             '${DateFormat('d MMM').format(DateTime.fromMillisecondsSinceEpoch(filter.endDateMs!, isUtc: true).toLocal())}'
-        : 'Date range';
+        : 'Date';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -945,11 +990,11 @@ class _FilterBar extends StatelessWidget {
           controller: searchController,
           onChanged: onSearchChanged,
           decoration: InputDecoration(
-            hintText: 'Search payee, note, category, account, label...',
-            prefixIcon: const Icon(Icons.search),
+            hintText: 'Search transactions…',
+            prefixIcon: const Icon(Icons.search_outlined, size: 18),
             suffixIcon: filter.search.isNotEmpty
                 ? IconButton(
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close_outlined, size: 18),
                     onPressed: () {
                       searchController.clear();
                       onSearchChanged('');
@@ -958,26 +1003,33 @@ class _FilterBar extends StatelessWidget {
                 : null,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.sm),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
               FilterChip(
-                avatar: const Icon(Icons.date_range_outlined, size: 16),
-                label: Text(dateLabel),
+                avatar: const Icon(Icons.date_range_outlined, size: 15),
+                label: Text(
+                  dateLabel,
+                  style: const TextStyle(fontFeatures: kTabularFigures),
+                ),
                 selected: filter.startDateMs != null,
+                showCheckmark: false,
                 onSelected: (_) => onPickDateRange(),
                 onDeleted: filter.startDateMs != null
                     ? () => onFilterChanged(
-                          filter.copyWith(clearStartDate: true, clearEndDate: true),
+                          filter.copyWith(
+                            clearStartDate: true,
+                            clearEndDate: true,
+                          ),
                         )
                     : null,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Builder(
                 builder: (chipCtx) => FilterChip(
-                  avatar: const Icon(Icons.swap_vert_rounded, size: 16),
+                  avatar: const Icon(Icons.swap_vert_outlined, size: 15),
                   label: Text(
                     filter.type == null
                         ? 'Type'
@@ -985,6 +1037,7 @@ class _FilterBar extends StatelessWidget {
                             filter.type!.substring(1),
                   ),
                   selected: filter.type != null,
+                  showCheckmark: false,
                   onSelected: (_) async {
                     final val = await _showChipMenu(
                       chipContext: chipCtx,
@@ -1023,11 +1076,12 @@ class _FilterBar extends StatelessWidget {
                       : null,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               if (accounts.isNotEmpty) ...[
                 Builder(
                   builder: (chipCtx) => FilterChip(
-                    avatar: const Icon(Icons.account_balance_outlined, size: 16),
+                    avatar:
+                        const Icon(Icons.account_balance_outlined, size: 15),
                     label: Text(
                       filter.accountId == null
                           ? 'Account'
@@ -1039,6 +1093,7 @@ class _FilterBar extends StatelessWidget {
                               .name,
                     ),
                     selected: filter.accountId != null,
+                    showCheckmark: false,
                     onSelected: (_) async {
                       final val = await _showChipMenu(
                         chipContext: chipCtx,
@@ -1070,11 +1125,11 @@ class _FilterBar extends StatelessWidget {
                         : null,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
               ],
               if (categories.isNotEmpty) ...[
                 FilterChip(
-                  avatar: const Icon(Icons.category_outlined, size: 16),
+                  avatar: const Icon(Icons.category_outlined, size: 15),
                   label: Text(
                     filter.categoryId == null
                         ? 'Category'
@@ -1086,6 +1141,7 @@ class _FilterBar extends StatelessWidget {
                             .name,
                   ),
                   selected: filter.categoryId != null,
+                  showCheckmark: false,
                   onSelected: (_) async {
                     final picked = await showCategoryPickerModal(
                       context,
@@ -1094,7 +1150,7 @@ class _FilterBar extends StatelessWidget {
                           : null,
                       selectedCategoryId: filter.categoryId,
                       emptyOptionLabel: 'All categories',
-                      title: 'Filter by Category',
+                      title: 'Category',
                       allowQuickCreate: false,
                     );
                     if (picked != null) {
@@ -1111,16 +1167,17 @@ class _FilterBar extends StatelessWidget {
                           )
                       : null,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
               ],
               if (labels.isNotEmpty) ...[
                 Builder(
                   builder: (chipCtx) => FilterChip(
-                    avatar: const Icon(Icons.label_outline, size: 16),
+                    avatar: const Icon(Icons.label_outline, size: 15),
                     label: Text(
                       filter.label == null ? 'Label' : '#${filter.label}',
                     ),
                     selected: filter.label != null,
+                    showCheckmark: false,
                     onSelected: (_) async {
                       final val = await _showChipMenu(
                         chipContext: chipCtx,
@@ -1151,13 +1208,12 @@ class _FilterBar extends StatelessWidget {
                         : null,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
               ],
               if (filter.hasActiveFilters)
-                TextButton.icon(
+                TextButton(
                   onPressed: onClearAll,
-                  icon: const Icon(Icons.clear_all, size: 18),
-                  label: const Text('Clear'),
+                  child: const Text('Clear'),
                 ),
             ],
           ),
@@ -1184,29 +1240,33 @@ class _TransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final finance = context.financeColors;
     final Color amountColor;
-    final Color badgeColor;
     final IconData icon;
+    final Color? categoryDotColor;
 
     if (record.isTransfer) {
       amountColor = finance.transfer;
-      badgeColor = finance.transfer;
       icon = record.isTransferOut
-          ? Icons.north_east_rounded
-          : Icons.south_west_rounded;
+          ? Icons.north_east_outlined
+          : Icons.south_west_outlined;
+      categoryDotColor = finance.transfer;
     } else if (record.isIncome) {
       amountColor = finance.income;
-      badgeColor = category?.color != null
+      icon = AppConstants.iconForKey(category?.icon);
+      categoryDotColor = category?.color != null
           ? AppConstants.parseColorHex(category!.color, fallback: finance.income)
           : finance.income;
-      icon = AppConstants.iconForKey(category?.icon);
     } else {
       amountColor = finance.expense;
-      badgeColor = category?.color != null
-          ? AppConstants.parseColorHex(category!.color, fallback: finance.expense)
-          : finance.expense;
       icon = AppConstants.iconForKey(category?.icon);
+      categoryDotColor = category?.color != null
+          ? AppConstants.parseColorHex(
+              category!.color,
+              fallback: finance.expense,
+            )
+          : finance.expense;
     }
 
     final categoryLabel = category != null
@@ -1214,7 +1274,7 @@ class _TransactionTile extends StatelessWidget {
         : null;
 
     final title = record.isTransfer
-        ? (record.isTransferOut ? 'Transfer Out' : 'Transfer In')
+        ? (record.isTransferOut ? 'Transfer out' : 'Transfer in')
         : (record.payee?.isNotEmpty == true
             ? record.payee!
             : (category?.name ?? 'Uncategorized'));
@@ -1234,99 +1294,142 @@ class _TransactionTile extends StatelessWidget {
 
     final description = record.note?.trim() ?? '';
     final tags = record.labelList;
-    final scheme = Theme.of(context).colorScheme;
 
-    return ListTile(
+    return InkWell(
       onTap: onTap,
-      isThreeLine: description.isNotEmpty,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      leading: CircleAvatar(
-        backgroundColor: badgeColor.withValues(alpha: 0.14),
-        foregroundColor: badgeColor,
-        child: Icon(icon, size: 20),
-      ),
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (subtitleParts.isNotEmpty)
-            Text(
-              subtitleParts.join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // Subdued neutral icon square with a tiny semantic dot.
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AppRadii.sm),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 16,
                     color: scheme.onSurfaceVariant,
                   ),
-            ),
-          if (description.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Text(
-                description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurface.withValues(alpha: 0.85),
-                      height: 1.25,
+                ),
+                Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: categoryDotColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: scheme.surface, width: 1.5),
                     ),
-              ),
+                  ),
+                ),
+              ],
             ),
-          if (tags.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Wrap(
-                spacing: 4,
-                runSpacing: 2,
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final tag in tags.take(4))
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '#$tag',
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                  ),
+                  if (subtitleParts.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      subtitleParts.join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
+                  ],
+                  if (description.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
+                  if (tags.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        for (final tag in tags.take(3))
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs + 2,
+                              vertical: AppSpacing.xxs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(AppRadii.xs),
+                              border: Border.all(color: scheme.outlineVariant),
+                            ),
+                            child: Text(
+                              '#$tag',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
-        ],
-      ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            CurrencyFormatter.format(
-              record.signedAmount,
-              currency: account?.currency ?? AppConstants.defaultCurrency,
-              showSign: true,
-            ),
-            style: TextStyle(
-              color: amountColor,
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          Text(
-            DateFormat('HH:mm').format(record.dateTimeLocal),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+            const SizedBox(width: AppSpacing.md),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  CurrencyFormatter.format(
+                    record.signedAmount,
+                    currency: account?.currency ?? AppConstants.defaultCurrency,
+                    showSign: true,
+                  ),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: amountColor,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: kTabularFigures,
+                      ),
                 ),
-          ),
-        ],
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  DateFormat('HH:mm').format(record.dateTimeLocal),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontFeatures: kTabularFigures,
+                      ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

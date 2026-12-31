@@ -10,11 +10,11 @@ Future<void> showThemePickerSheet(BuildContext context) async {
     await showDialog<void>(
       context: context,
       builder: (_) => Dialog(
-        insetPadding: const EdgeInsets.all(24),
+        insetPadding: const EdgeInsets.all(AppSpacing.xxl),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 500),
+          constraints: const BoxConstraints(maxWidth: 460),
           child: const Padding(
-            padding: EdgeInsets.all(22),
+            padding: EdgeInsets.all(AppSpacing.xl),
             child: _ThemePickerBody(isDialog: true),
           ),
         ),
@@ -26,7 +26,12 @@ Future<void> showThemePickerSheet(BuildContext context) async {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => const Padding(
-        padding: EdgeInsets.fromLTRB(20, 4, 20, 24),
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.xs,
+          AppSpacing.xl,
+          AppSpacing.xxl,
+        ),
         child: _ThemePickerBody(isDialog: false),
       ),
     );
@@ -50,26 +55,21 @@ class _ThemePickerBody extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.palette_outlined,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(width: 10),
               Text(
-                'Appearance & Theme',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                'Appearance',
+                style: Theme.of(context).textTheme.titleLarge,
               ),
               const Spacer(),
               if (isDialog)
                 IconButton(
+                  tooltip: 'Close',
+                  visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(Icons.close_outlined, size: 18),
                 ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           ThemeAppearanceControls(
             settings: settings,
             onModeChanged: controller.setMode,
@@ -97,53 +97,44 @@ class ThemeAppearanceControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           'Mode',
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurfaceVariant,
-              ),
+          style: Theme.of(context).textTheme.labelLarge,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         SegmentedButton<ThemeMode>(
           segments: const [
             ButtonSegment(
               value: ThemeMode.system,
               label: Text('System'),
-              icon: Icon(Icons.brightness_auto_outlined, size: 17),
             ),
             ButtonSegment(
               value: ThemeMode.light,
               label: Text('Light'),
-              icon: Icon(Icons.light_mode_outlined, size: 17),
             ),
             ButtonSegment(
               value: ThemeMode.dark,
               label: Text('Dark'),
-              icon: Icon(Icons.dark_mode_outlined, size: 17),
             ),
           ],
+          showSelectedIcon: false,
           selected: {settings.mode},
           onSelectionChanged: (s) => onModeChanged(s.first),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: AppSpacing.lg),
         Text(
-          'Color Theme',
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurfaceVariant,
-              ),
+          'Accent',
+          style: Theme.of(context).textTheme.labelLarge,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.sm),
         LayoutBuilder(
           builder: (context, constraints) {
-            final crossAxisCount = constraints.maxWidth >= 520 ? 3 : 2;
-            const spacing = 10.0;
+            final crossAxisCount = constraints.maxWidth >= 420 ? 3 : 2;
+            const spacing = AppSpacing.sm;
             final cardWidth =
                 (constraints.maxWidth - spacing * (crossAxisCount - 1)) /
                     crossAxisCount;
@@ -187,86 +178,60 @@ class _PaletteTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final start = isDark ? palette.darkHeroStart : palette.lightHeroStart;
-    final end = isDark ? palette.darkHeroEnd : palette.lightHeroEnd;
+    final swatch = isDark ? palette.darkHeroStart : palette.seed;
 
-    return Material(
-      color: selected
-          ? palette.seed.withValues(alpha: isDark ? 0.22 : 0.08)
-          : scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected
-                  ? palette.seed
-                  : scheme.outlineVariant.withValues(alpha: 0.45),
-              width: selected ? 2 : 1,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      decoration: BoxDecoration(
+        color: selected
+            ? Color.alphaBlend(
+                swatch.withValues(alpha: isDark ? 0.16 : 0.08),
+                scheme.surface,
+              )
+            : scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(
+          color: selected ? swatch : scheme.outlineVariant,
+          width: 1,
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm + 2,
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      height: 22,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        gradient: LinearGradient(
-                          colors: [start, end],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
+            child: Row(
+              children: [
+                Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: swatch,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    palette.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500,
                         ),
-                      ),
-                    ),
                   ),
-                  const SizedBox(width: 8),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: selected ? palette.seed : Colors.transparent,
-                      border: Border.all(
-                        color: selected
-                            ? palette.seed
-                            : scheme.outline.withValues(alpha: 0.5),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: selected
-                        ? const Icon(Icons.check, size: 14, color: Colors.white)
-                        : null,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                palette.label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
-                  color: scheme.onSurface,
                 ),
-              ),
-              Text(
-                palette.description,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+                if (selected)
+                  Icon(Icons.check_outlined, size: 14, color: swatch),
+              ],
+            ),
           ),
         ),
       ),

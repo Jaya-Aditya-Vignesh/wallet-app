@@ -76,14 +76,14 @@ class _SettingsImportScreenState extends ConsumerState<SettingsImportScreen> {
         setState(() {
           _preview = null;
           _statusMessage =
-              'Imported ${result.transactionsImported} records '
-              '(${result.accountsCreated} new accounts, '
-              '${result.categoriesCreated} new categories, '
-              '${result.transfersPaired} transfers paired, '
-              '${result.duplicatesSkipped} duplicates skipped).';
+              'Imported ${result.transactionsImported} records · '
+              '${result.accountsCreated} new accounts · '
+              '${result.categoriesCreated} new categories · '
+              '${result.transfersPaired} transfers · '
+              '${result.duplicatesSkipped} skipped';
         });
       }
-      _showSnack('Wallet import complete!');
+      _showSnack('Import complete');
     } catch (e) {
       _showSnack('Import failed: $e', isError: true);
     } finally {
@@ -95,7 +95,8 @@ class _SettingsImportScreenState extends ConsumerState<SettingsImportScreen> {
     setState(() => _busyExport = true);
     try {
       final exporter = ref.read(appServicesProvider).exporter;
-      final content = asJson ? await exporter.exportJson() : await exporter.exportCsv();
+      final content =
+          asJson ? await exporter.exportJson() : await exporter.exportCsv();
       final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
       final fileName =
           asJson ? 'wallet_backup_$stamp.json' : 'wallet_export_$stamp.csv';
@@ -137,73 +138,34 @@ class _SettingsImportScreenState extends ConsumerState<SettingsImportScreen> {
     final syncState = ref.watch(syncControllerProvider);
     final themeSettings = ref.watch(themeSettingsProvider);
     final themeController = ref.read(themeSettingsProvider.notifier);
-    final width = MediaQuery.sizeOf(context).width;
-    final isWide = width >= 920;
+    final hPad = AppSpacing.pagePadding(MediaQuery.sizeOf(context).width);
+    final scheme = Theme.of(context).colorScheme;
+    final finance = context.financeColors;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings & Import')),
+      appBar: AppBar(title: const Text('Settings')),
       body: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          isWide ? 24 : 16,
-          12,
-          isWide ? 24 : 16,
-          48,
-        ),
+        padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, 64),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 880),
+            constraints:
+                const BoxConstraints(maxWidth: AppSpacing.maxListWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 0. Appearance & Themes
+                // 0. Appearance
                 Card(
-                  margin: EdgeInsets.zero,
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(AppSpacing.xl),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 19,
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer,
-                              foregroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .onPrimaryContainer,
-                              child: const Icon(Icons.palette_outlined, size: 20),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Appearance & Themes',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w700),
-                                  ),
-                                  Text(
-                                    'Personalize light/dark mode and accent palette.',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                        const _SectionHeader(
+                          icon: Icons.palette_outlined,
+                          title: 'Appearance',
+                          subtitle: 'Display mode and accent color',
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: AppSpacing.lg),
                         ThemeAppearanceControls(
                           settings: themeSettings,
                           onModeChanged: themeController.setMode,
@@ -213,7 +175,7 @@ class _SettingsImportScreenState extends ConsumerState<SettingsImportScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.lg),
 
                 // 1. Google Drive Sync & Device Identity
                 _SyncSettingsCard(
@@ -229,96 +191,105 @@ class _SettingsImportScreenState extends ConsumerState<SettingsImportScreen> {
                       ref.read(syncControllerProvider.notifier).syncNow(),
                   onCopyDeviceId: () {
                     Clipboard.setData(ClipboardData(text: services.deviceId));
-                    _showSnack('Device ID copied to clipboard.');
+                    _showSnack('Device ID copied');
                   },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.lg),
 
                 // 2. Wallet Importer
                 Card(
-                  margin: EdgeInsets.zero,
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(AppSpacing.xl),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.file_upload_outlined,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              'Import from Wallet (CSV / XLSX)',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                          ],
+                        const _SectionHeader(
+                          icon: Icons.upload_file_outlined,
+                          title: 'Import',
+                          subtitle: 'Wallet CSV or XLSX export',
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Supports the exact 10-column schema: id, date, account, category, type, transfer, amount, payment_type, note, labels. Duplicates are skipped safely via external_id.',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                        ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: AppSpacing.lg),
                         Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.sm,
                           children: [
                             FilledButton.icon(
-                              onPressed:
-                                  _busyImport ? null : _pickAndPreviewWalletFile,
+                              onPressed: _busyImport
+                                  ? null
+                                  : _pickAndPreviewWalletFile,
                               icon: _busyImport
                                   ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
+                                      width: 14,
+                                      height: 14,
                                       child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
+                                        strokeWidth: 1.8,
                                       ),
                                     )
-                                  : const Icon(Icons.upload_file),
-                              label: const Text('Choose CSV / XLSX File'),
+                                  : const Icon(
+                                      Icons.upload_file_outlined,
+                                      size: 18,
+                                    ),
+                              label: const Text('Choose file'),
                             ),
                             if (_preview != null)
                               OutlinedButton(
                                 onPressed: _busyImport
                                     ? null
                                     : () => setState(() => _preview = null),
-                                child: const Text('Discard Preview'),
+                                child: const Text('Discard'),
                               ),
                           ],
                         ),
                         if (_statusMessage != null) ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppSpacing.md),
                           Container(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.sm + 2,
+                            ),
                             decoration: BoxDecoration(
-                              color: context.financeColors.income
-                                  .withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(10),
+                              color: finance.incomeContainer,
+                              borderRadius: BorderRadius.circular(AppRadii.md),
+                              border: Border.all(
+                                color: finance.income.withValues(alpha: 0.35),
+                              ),
                             ),
                             child: Row(
                               children: [
                                 Icon(
                                   Icons.check_circle_outline,
-                                  color: context.financeColors.income,
+                                  size: 18,
+                                  color: finance.income,
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(child: Text(_statusMessage!)),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    _statusMessage!,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(
+                                          color: scheme.onSurface,
+                                          fontFeatures: kTabularFigures,
+                                        ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Dismiss',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () =>
+                                      setState(() => _statusMessage = null),
+                                  icon: const Icon(
+                                    Icons.close_outlined,
+                                    size: 16,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
                         ],
                         if (_preview != null) ...[
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppSpacing.lg),
                           _ImportDryRunPreview(
                             preview: _preview!,
                             busy: _busyImport,
@@ -329,59 +300,44 @@ class _SettingsImportScreenState extends ConsumerState<SettingsImportScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.lg),
 
                 // 3. Local Backup Export
                 Card(
-                  margin: EdgeInsets.zero,
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(AppSpacing.xl),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.download_outlined,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              'Local Backup & Export',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                          ],
+                        const _SectionHeader(
+                          icon: Icons.download_outlined,
+                          title: 'Backup & export',
+                          subtitle: 'Save transactions as CSV or full JSON',
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Export active transactions as a 10-column CSV or create a complete JSON snapshot including soft-deleted records.',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                        ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: AppSpacing.lg),
                         Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.sm,
                           children: [
                             OutlinedButton.icon(
                               onPressed: _busyExport
                                   ? null
                                   : () => _exportBackup(asJson: false),
-                              icon: const Icon(Icons.table_chart_outlined),
+                              icon: const Icon(
+                                Icons.table_chart_outlined,
+                                size: 17,
+                              ),
                               label: const Text('Export CSV'),
                             ),
                             OutlinedButton.icon(
                               onPressed: _busyExport
                                   ? null
                                   : () => _exportBackup(asJson: true),
-                              icon: const Icon(Icons.data_object_outlined),
-                              label: const Text('Export Full JSON Backup'),
+                              icon: const Icon(
+                                Icons.data_object_outlined,
+                                size: 17,
+                              ),
+                              label: const Text('Export JSON'),
                             ),
                           ],
                         ),
@@ -394,6 +350,42 @@ class _SettingsImportScreenState extends ConsumerState<SettingsImportScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Icon(icon, size: 19, color: scheme.onSurfaceVariant),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+        if (trailing != null) trailing!,
+      ],
     );
   }
 }
@@ -420,8 +412,10 @@ class _SyncSettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final finance = context.financeColors;
+    final isConnected = syncState.auth.isSignedIn;
     final lastSyncedLabel = syncState.lastSyncedAtMs != null
-        ? DateFormat('d MMM y, HH:mm:ss').format(
+        ? DateFormat('d MMM y, HH:mm').format(
             DateTime.fromMillisecondsSinceEpoch(
               syncState.lastSyncedAtMs!,
               isUtc: true,
@@ -430,155 +424,173 @@ class _SyncSettingsCard extends StatelessWidget {
         : 'Never';
 
     return Card(
-      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(
-                  syncState.auth.isSignedIn
-                      ? Icons.cloud_done_outlined
-                      : Icons.cloud_off_outlined,
-                  color: syncState.auth.isSignedIn
-                      ? context.financeColors.income
-                      : scheme.outline,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Google Drive Delta Sync (appDataFolder)',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                Chip(
-                  label: Text(
-                    syncState.auth.isSignedIn ? 'Connected' : 'Disconnected',
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Only your device-owned append-only delta log (changes_<device_id>.jsonl) is synced inside Drive\'s hidden appDataFolder. SQLite stays strictly local.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
+            _SectionHeader(
+              icon: isConnected
+                  ? Icons.cloud_done_outlined
+                  : Icons.cloud_off_outlined,
+              title: 'Google Drive sync',
+              subtitle: 'Syncs changes privately to your Drive',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Device ID',
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                        Text(
-                          deviceId,
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: isConnected ? finance.income : scheme.outline,
+                      shape: BoxShape.circle,
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Copy Device ID',
-                    onPressed: onCopyDeviceId,
-                    icon: const Icon(Icons.copy_outlined, size: 18),
+                  const SizedBox(width: AppSpacing.xs + 2),
+                  Text(
+                    isConnected ? 'Connected' : 'Off',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: isConnected
+                              ? scheme.onSurface
+                              : scheme.onSurfaceVariant,
+                        ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 10),
-            Text(
-              'Account: ${syncState.auth.displayName ?? syncState.auth.email ?? 'Not connected'}  ·  Last sync: $lastSyncedLabel',
-              style: Theme.of(context).textTheme.bodySmall,
+            const SizedBox(height: AppSpacing.lg),
+            // Key-value metadata block
+            Container(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: Column(
+                children: [
+                  _MetadataRow(
+                    label: 'Account',
+                    value: syncState.auth.displayName ??
+                        syncState.auth.email ??
+                        'Not connected',
+                  ),
+                  Divider(height: 1, color: scheme.outlineVariant),
+                  _MetadataRow(
+                    label: 'Last sync',
+                    value: lastSyncedLabel,
+                    tabular: true,
+                  ),
+                  Divider(height: 1, color: scheme.outlineVariant),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.xs + 2,
+                      AppSpacing.xs,
+                      AppSpacing.xs + 2,
+                    ),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 84,
+                          child: Text(
+                            'Device ID',
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            deviceId,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Copy ID',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: onCopyDeviceId,
+                          icon: const Icon(Icons.copy_outlined, size: 16),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
             if (syncState.lastReport != null) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.sm),
               Text(
-                'Last report: pushed ${syncState.lastReport!.pushedBytes} bytes · '
-                'checked ${syncState.lastReport!.remoteDevicesChecked} remote device(s) · '
-                'applied ${syncState.lastReport!.eventsApplied}, skipped ${syncState.lastReport!.eventsSkipped}.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                'Last run: ${syncState.lastReport!.remoteDevicesChecked} device(s) · '
+                '${syncState.lastReport!.eventsApplied} applied · '
+                '${syncState.lastReport!.eventsSkipped} skipped',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      fontFeatures: kTabularFigures,
                     ),
               ),
             ],
             if (syncState.lastError != null) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.md),
               Container(
-                padding: const EdgeInsets.all(10),
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: scheme.errorContainer,
-                  borderRadius: BorderRadius.circular(10),
+                  color: finance.expenseContainer,
+                  borderRadius: BorderRadius.circular(AppRadii.md),
+                  border: Border.all(
+                    color: scheme.error.withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Text(
                   syncState.lastError!,
-                  style: TextStyle(color: scheme.onErrorContainer, fontSize: 12),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.error,
+                      ),
                 ),
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.lg),
             Wrap(
-              spacing: 10,
-              runSpacing: 10,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
               children: [
                 if (syncState.isAuthenticating) ...[
                   FilledButton.icon(
                     onPressed: null,
                     icon: const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 1.8),
                     ),
-                    label: const Text('Waiting for browser sign-in...'),
+                    label: const Text('Waiting for sign-in…'),
                   ),
-                  OutlinedButton.icon(
+                  OutlinedButton(
                     onPressed: onCancelSignIn,
-                    icon: const Icon(Icons.close),
-                    label: const Text('Cancel'),
+                    child: const Text('Cancel'),
                   ),
-                ] else if (!syncState.auth.isSignedIn)
+                ] else if (!isConnected)
                   FilledButton.icon(
                     onPressed: syncState.isSyncing ? null : onSignIn,
-                    icon: const Icon(Icons.login),
-                    label: const Text('Connect Google Drive'),
+                    icon: const Icon(Icons.login_outlined, size: 17),
+                    label: const Text('Connect Drive'),
                   )
                 else ...[
                   FilledButton.icon(
                     onPressed: syncState.isSyncing ? null : onSyncNow,
                     icon: syncState.isSyncing
                         ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 1.8),
                           )
-                        : const Icon(Icons.sync),
-                    label: Text(syncState.isSyncing ? 'Syncing...' : 'Sync Now'),
+                        : const Icon(Icons.sync_outlined, size: 17),
+                    label: Text(syncState.isSyncing ? 'Syncing…' : 'Sync now'),
                   ),
                   OutlinedButton.icon(
                     onPressed: syncState.isSyncing ? null : onSignOut,
-                    icon: const Icon(Icons.logout),
+                    icon: const Icon(Icons.logout_outlined, size: 17),
                     label: const Text('Disconnect'),
                   ),
                 ],
@@ -586,6 +598,47 @@ class _SyncSettingsCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _MetadataRow extends StatelessWidget {
+  const _MetadataRow({
+    required this.label,
+    required this.value,
+    this.tabular = false,
+  });
+
+  final String label;
+  final String value;
+  final bool tabular;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm + 2,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 84,
+            child: Text(label, style: Theme.of(context).textTheme.labelSmall),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontFeatures: tabular ? kTabularFigures : null,
+                  ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -605,169 +658,254 @@ class _ImportDryRunPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final finance = context.financeColors;
+
+    final stats = [
+      (label: 'Rows', value: '${preview.totalRows}', isError: false),
+      (
+        label: 'To import',
+        value: '${preview.newTransactions.length}',
+        isError: false,
+      ),
+      (
+        label: 'Skipped',
+        value: '${preview.duplicatesSkipped}',
+        isError: false,
+      ),
+      (
+        label: 'Transfers',
+        value: '${preview.transfersPaired}',
+        isError: false,
+      ),
+      (
+        label: 'New accts',
+        value: '${preview.newAccounts.length}',
+        isError: false,
+      ),
+      (
+        label: 'New cats',
+        value: '${preview.newCategories.length}',
+        isError: false,
+      ),
+      if (preview.errors.isNotEmpty)
+        (label: 'Errors', value: '${preview.errors.length}', isError: true),
+    ];
+
     return Container(
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadii.md),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Dry-Run Preview: ${preview.sourceFileName}',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _PreviewChip(label: 'Total rows', value: '${preview.totalRows}'),
-              _PreviewChip(
-                label: 'To import',
-                value: '${preview.newTransactions.length}',
-              ),
-              _PreviewChip(
-                label: 'Duplicates skipped',
-                value: '${preview.duplicatesSkipped}',
-              ),
-              _PreviewChip(
-                label: 'Transfers paired',
-                value: '${preview.transfersPaired}',
-              ),
-              _PreviewChip(
-                label: 'New accounts',
-                value: '${preview.newAccounts.length}',
-              ),
-              _PreviewChip(
-                label: 'New categories',
-                value: '${preview.newCategories.length}',
-              ),
-              if (preview.errors.isNotEmpty)
-                _PreviewChip(
-                  label: 'Row errors',
-                  value: '${preview.errors.length}',
-                  isError: true,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.md,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Preview · ${preview.sourceFileName}',
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-            ],
-          ),
-          if (preview.newAccounts.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              'New accounts: ${preview.newAccounts.map((a) => a.name).join(', ')}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-          if (preview.newCategories.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              'New categories: ${preview.newCategories.map((c) => c.name).join(', ')}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-          if (preview.projectedBalances.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Projected Final Balances',
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(height: 6),
-            for (final b in preview.projectedBalances)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.xl,
+                  runSpacing: AppSpacing.md,
                   children: [
-                    Text(
-                      '${b.accountName}${b.isNew ? ' (new)' : ''}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    Text(
-                      '${CurrencyFormatter.format(b.projectedBalance, currency: b.currency)} '
-                      '(${CurrencyFormatter.format(b.delta, currency: b.currency, showSign: true)})',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    for (final s in stats)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.label,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            s.value,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  color: s.isError
+                                      ? scheme.error
+                                      : scheme.onSurface,
+                                  fontFeatures: kTabularFigures,
+                                ),
+                          ),
+                        ],
                       ),
-                    ),
                   ],
                 ),
+                if (preview.newAccounts.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    'Accounts: ${preview.newAccounts.map((a) => a.name).join(', ')}',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ],
+                if (preview.newCategories.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Categories: ${preview.newCategories.map((c) => c.name).join(', ')}',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (preview.projectedBalances.isNotEmpty) ...[
+            Divider(height: 1, color: scheme.outlineVariant),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
               ),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Text(
+                      'Projected balance',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      'Delta',
+                      textAlign: TextAlign.right,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      'Final',
+                      textAlign: TextAlign.right,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: scheme.outlineVariant),
+            for (var i = 0; i < preview.projectedBalances.length; i++) ...[
+              Builder(
+                builder: (context) {
+                  final b = preview.projectedBalances[i];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Text(
+                            '${b.accountName}${b.isNew ? ' (new)' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: scheme.onSurface),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            CurrencyFormatter.format(
+                              b.delta,
+                              currency: b.currency,
+                              showSign: true,
+                            ),
+                            textAlign: TextAlign.right,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: b.delta >= 0
+                                          ? finance.income
+                                          : finance.expense,
+                                      fontFeatures: kTabularFigures,
+                                    ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            CurrencyFormatter.format(
+                              b.projectedBalance,
+                              currency: b.currency,
+                            ),
+                            textAlign: TextAlign.right,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: scheme.onSurface,
+                                      fontFeatures: kTabularFigures,
+                                    ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              if (i < preview.projectedBalances.length - 1)
+                Divider(height: 1, color: scheme.outlineVariant),
+            ],
           ],
           if (preview.errors.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Rows skipped due to errors (showing first 10):',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: scheme.error,
+            Divider(height: 1, color: scheme.outlineVariant),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Skipped rows (first 10)',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: scheme.error,
+                        ),
                   ),
-            ),
-            for (final err in preview.errors.take(10))
-              Text(
-                'Row ${err.rowNumber}: ${err.message}',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: scheme.error),
+                  const SizedBox(height: AppSpacing.xs),
+                  for (final err in preview.errors.take(10))
+                    Text(
+                      'Row ${err.rowNumber}: ${err.message}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.error,
+                            fontFeatures: kTabularFigures,
+                          ),
+                    ),
+                ],
               ),
+            ),
           ],
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: busy || !preview.hasChanges ? null : onCommit,
-            icon: const Icon(Icons.check_circle_outline),
-            label: Text(
-              preview.hasChanges
-                  ? 'Confirm & Import ${preview.newTransactions.length} Records'
-                  : 'Nothing New to Import',
+          Divider(height: 1, color: scheme.outlineVariant),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: busy || !preview.hasChanges ? null : onCommit,
+                icon: const Icon(Icons.check_outlined, size: 17),
+                label: Text(
+                  preview.hasChanges
+                      ? 'Import ${preview.newTransactions.length} records'
+                      : 'Nothing to import',
+                ),
+              ),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PreviewChip extends StatelessWidget {
-  const _PreviewChip({
-    required this.label,
-    required this.value,
-    this.isError = false,
-  });
-
-  final String label;
-  final String value;
-  final bool isError;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: isError ? scheme.errorContainer : scheme.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: isError ? scheme.error : scheme.outlineVariant,
-        ),
-      ),
-      child: RichText(
-        text: TextSpan(
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: isError ? scheme.onErrorContainer : scheme.onSurface,
-              ),
-          children: [
-            TextSpan(text: '$label: '),
-            TextSpan(
-              text: value,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
       ),
     );
   }
