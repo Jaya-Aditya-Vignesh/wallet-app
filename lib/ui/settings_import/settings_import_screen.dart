@@ -468,12 +468,28 @@ class _SyncSettingsCard extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  _MetadataRow(
-                    label: 'Account',
-                    value: syncState.auth.displayName ??
-                        syncState.auth.email ??
-                        'Not connected',
-                  ),
+                  if (isConnected) ...[
+                    _MetadataRow(
+                      label: 'Name',
+                      value: syncState.auth.displayName?.trim().isNotEmpty ==
+                              true
+                          ? syncState.auth.displayName!.trim()
+                          : 'Not available',
+                      selectable: true,
+                    ),
+                    Divider(height: 1, color: scheme.outlineVariant),
+                    _MetadataRow(
+                      label: 'Email',
+                      value: syncState.auth.email?.trim().isNotEmpty == true
+                          ? syncState.auth.email!.trim()
+                          : 'Reconnect to grant email access',
+                      selectable: true,
+                    ),
+                  ] else
+                    const _MetadataRow(
+                      label: 'Account',
+                      value: 'Not connected',
+                    ),
                   Divider(height: 1, color: scheme.outlineVariant),
                   _MetadataRow(
                     label: 'Last sync',
@@ -608,35 +624,37 @@ class _MetadataRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.tabular = false,
+    this.selectable = false,
   });
 
   final String label;
   final String value;
   final bool tabular;
+  final bool selectable;
 
   @override
   Widget build(BuildContext context) {
+    final textStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurface,
+          fontFeatures: tabular ? kTabularFigures : null,
+        );
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm + 2,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
             width: 84,
             child: Text(label, style: Theme.of(context).textTheme.labelSmall),
           ),
           Expanded(
-            child: Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontFeatures: tabular ? kTabularFigures : null,
-                  ),
-            ),
+            child: selectable
+                ? SelectableText(value, style: textStyle)
+                : Text(value, style: textStyle),
           ),
         ],
       ),

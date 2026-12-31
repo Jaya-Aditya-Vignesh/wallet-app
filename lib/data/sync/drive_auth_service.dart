@@ -83,11 +83,21 @@ class DriveAuthService {
         _credentialsFileProvider = credentialsFileProvider;
 
   static const _windowsCredsFileName = 'google_drive_windows_token.json';
-  static const _scopes = [AppConstants.driveAppDataScope];
+  static const _androidScopes = [AppConstants.driveAppDataScope];
+  static const _desktopScopes = [
+    AppConstants.driveAppDataScope,
+    'openid',
+    'email',
+    'profile',
+  ];
   static const _signInTimeout = Duration(seconds: 90);
   static const _tokenExchangeTimeout = Duration(seconds: 20);
   static const _authEndpoint = 'https://accounts.google.com/o/oauth2/v2/auth';
   static const _tokenEndpoint = 'https://oauth2.googleapis.com/token';
+  static const _userInfoEndpoint =
+      'https://www.googleapis.com/oauth2/v3/userinfo';
+  static const _driveAboutEndpoint =
+      'https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress)';
 
   final String _windowsClientId;
   final String _windowsClientSecret;
@@ -110,7 +120,7 @@ class DriveAuthService {
       _windowsClientId.trim().isNotEmpty && _windowsClientSecret.trim().isNotEmpty;
 
   GoogleSignIn _ensureGoogleSignIn() {
-    return _googleSignIn ??= GoogleSignIn(scopes: _scopes);
+    return _googleSignIn ??= GoogleSignIn(scopes: _androidScopes);
   }
 
   ClientId get _desktopClientId =>
@@ -171,7 +181,8 @@ class DriveAuthService {
           _state = const DriveAuthState(isSignedIn: false, isConfigured: true);
           return _state;
         }
-        final creds = _deserializeCredentials(raw);
+        final map = jsonDecode(raw) as Map<String, dynamic>;
+        final creds = _deserializeCredentialsFromMap(map);
         final baseClient = http.Client();
         final authClient = autoRefreshingClient(
           _desktopClientId,
@@ -179,14 +190,49 @@ class DriveAuthService {
           baseClient,
         );
         authClient.credentialUpdates.listen((updated) {
-          _persistDesktopCredentials(updated);
+          _persistDesktopCredentials(
+            updated,
+            email: _state.email,
+            displayName: _state.displayName,
+          );
         });
         _desktopClient?.close();
         _desktopClient = authClient;
-        _state = const DriveAuthState(
+
+        var email = (map['email'] as String?)?.trim();
+        var displayName = (map['displayName'] as String?)?.trim();
+        if (email == null || email.isEmpty || displayName == null || displayName.isEmpty) {
+          final jwtProfile = _extractProfileFromIdToken(creds.idToken);
+          email = (email != null && email.isNotEmpty) ? email : jwtProfile.email;
+          displayName = (displayName != null && displayName.isNotEmpty)
+              ? displayName
+              : jwtProfile.displayName;
+        }
+        if (email == null || email.isEmpty || displayName == null || displayName.isEmpty) {
+          final remoteProfile = await _fetchGoogleProfile(authClient);
+          email = (email != null && email.isNotEmpty) ? email : remoteProfile.email;
+          displayName = (displayName != null && displayName.isNotEmpty)
+              ? displayName
+              : remoteProfile.displayName;
+          if ((email != null && email.isNotEmpty) ||
+              (displayName != null && displayName.isNotEmpty)) {
+            await _persistDesktopCredentials(
+              creds,
+              email: email,
+              displayName: displayName,
+            );
+          }
+        }
+
+        _state = DriveAuthState(
           isSignedIn: true,
           isConfigured: true,
-          displayName: 'Google Drive Connected',
+          email: (email != null && email.isNotEmpty) ? email : null,
+          displayName: (displayName != null && displayName.isNotEmpty)
+              ? displayName
+              : (email != null && email.isNotEmpty
+                  ? email
+                  : 'Google Drive Connected'),
         );
         return _state;
       } catch (e) {
@@ -292,7 +338,7 @@ class DriveAuthService {
           'client_id': _windowsClientId.trim(),
           'redirect_uri': redirectUri,
           'response_type': 'code',
-          'scope': _scopes.join(' '),
+          'scope': _desktopScopes.join(' '),
           'access_type': 'offline',
           'prompt': 'consent',
           'state': oauthState,
@@ -437,7 +483,7 @@ class DriveAuthService {
       );
       final grantedScopes = scopeStr != null && scopeStr.trim().isNotEmpty
           ? scopeStr.trim().split(RegExp(r'\s+'))
-          : _scopes;
+          : _desktopScopes;
 
       final creds = AccessCredentials(
         accessToken,
@@ -446,22 +492,40 @@ class DriveAuthService {
         idToken: idToken,
       );
 
-      await _persistDesktopCredentials(creds);
       final authClient = autoRefreshingClient(
         _desktopClientId,
         creds,
         http.Client(),
       );
+      var jwtProfile = _extractProfileFromIdToken(idToken);
+      var email = jwtProfile.email;
+      var displayName = jwtProfile.displayName;
+      if (email == null || displayName == null) {
+        final remoteProfile = await _fetchGoogleProfile(authClient);
+        email ??= remoteProfile.email;
+        displayName ??= remoteProfile.displayName;
+      }
+
+      await _persistDesktopCredentials(
+        creds,
+        email: email,
+        displayName: displayName,
+      );
       authClient.credentialUpdates.listen((updated) {
-        _persistDesktopCredentials(updated);
+        _persistDesktopCredentials(
+          updated,
+          email: _state.email,
+          displayName: _state.displayName,
+        );
       });
       _desktopClient?.close();
       _desktopClient = authClient;
 
-      _state = const DriveAuthState(
+      _state = DriveAuthState(
         isSignedIn: true,
         isConfigured: true,
-        displayName: 'Google Drive Connected',
+        email: email,
+        displayName: displayName ?? email ?? 'Google Drive Connected',
       );
       return _state;
     } on TimeoutException catch (e) {
@@ -534,7 +598,11 @@ class DriveAuthService {
     return (client: _GoogleAuthHttpClient(headers), shouldClose: true);
   }
 
-  Future<void> _persistDesktopCredentials(AccessCredentials creds) async {
+  Future<void> _persistDesktopCredentials(
+    AccessCredentials creds, {
+    String? email,
+    String? displayName,
+  }) async {
     final map = <String, dynamic>{
       'accessToken': {
         'type': creds.accessToken.type,
@@ -544,6 +612,9 @@ class DriveAuthService {
       'refreshToken': creds.refreshToken,
       'scopes': creds.scopes,
       'idToken': creds.idToken,
+      if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+      if (displayName != null && displayName.trim().isNotEmpty)
+        'displayName': displayName.trim(),
     };
     final file = await _getCredentialsFile();
     final temp = File('${file.path}.tmp');
@@ -554,8 +625,7 @@ class DriveAuthService {
     await temp.rename(file.path);
   }
 
-  AccessCredentials _deserializeCredentials(String raw) {
-    final map = jsonDecode(raw) as Map<String, dynamic>;
+  AccessCredentials _deserializeCredentialsFromMap(Map<String, dynamic> map) {
     final tokenMap = map['accessToken'] as Map<String, dynamic>;
     final expiry = DateTime.parse(tokenMap['expiry'] as String).toUtc();
     final accessToken = AccessToken(
@@ -570,6 +640,82 @@ class DriveAuthService {
       scopes,
       idToken: map['idToken'] as String?,
     );
+  }
+
+  ({String? email, String? displayName}) _extractProfileFromIdToken(
+    String? idToken,
+  ) {
+    if (idToken == null || idToken.trim().isEmpty) {
+      return (email: null, displayName: null);
+    }
+    try {
+      final parts = idToken.split('.');
+      if (parts.length < 2) return (email: null, displayName: null);
+      final normalized = base64Url.normalize(parts[1]);
+      final decoded = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+      if (decoded is Map<String, dynamic>) {
+        final email = (decoded['email'] as String?)?.trim();
+        final name = (decoded['name'] as String?)?.trim();
+        return (
+          email: (email != null && email.isNotEmpty) ? email : null,
+          displayName: (name != null && name.isNotEmpty) ? name : null,
+        );
+      }
+    } catch (_) {
+      // Ignore malformed id_token payload.
+    }
+    return (email: null, displayName: null);
+  }
+
+  Future<({String? email, String? displayName})> _fetchGoogleProfile(
+    http.Client client,
+  ) async {
+    String? email;
+    String? displayName;
+
+    // 1. OpenID userinfo (available when openid/email/profile scopes are granted).
+    try {
+      final res = await client
+          .get(Uri.parse(_userInfoEndpoint))
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200) {
+        final body = jsonDecode(res.body);
+        if (body is Map<String, dynamic>) {
+          final e = (body['email'] as String?)?.trim();
+          final n = (body['name'] as String?)?.trim();
+          if (e != null && e.isNotEmpty) email = e;
+          if (n != null && n.isNotEmpty) displayName = n;
+        }
+      }
+    } catch (_) {
+      // Fallback below.
+    }
+
+    // 2. Drive about.user (also works for existing drive.appdata-only tokens).
+    if (email == null || displayName == null) {
+      try {
+        final res = await client
+            .get(Uri.parse(_driveAboutEndpoint))
+            .timeout(const Duration(seconds: 8));
+        if (res.statusCode == 200) {
+          final body = jsonDecode(res.body);
+          final user =
+              body is Map<String, dynamic> ? body['user'] : null;
+          if (user is Map<String, dynamic>) {
+            final e = (user['emailAddress'] as String?)?.trim();
+            final n = (user['displayName'] as String?)?.trim();
+            if (email == null && e != null && e.isNotEmpty) email = e;
+            if (displayName == null && n != null && n.isNotEmpty) {
+              displayName = n;
+            }
+          }
+        }
+      } catch (_) {
+        // Non-fatal: fall back to connected label.
+      }
+    }
+
+    return (email: email, displayName: displayName);
   }
 
   String _randomBase64Url(int byteLength) {

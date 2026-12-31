@@ -76,7 +76,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   setState(() => _selectedIndex = idx),
               extended: isExtended,
               minWidth: 72,
-              minExtendedWidth: 216,
+              minExtendedWidth: 260,
               backgroundColor: scheme.surface,
               leading: Padding(
                 padding: EdgeInsets.fromLTRB(
@@ -86,43 +86,21 @@ class _AppShellState extends ConsumerState<AppShell> {
                   AppSpacing.lg,
                 ),
                 child: SizedBox(
-                  width: isExtended ? 184 : 48,
+                  width: isExtended ? 228 : 48,
                   child: Column(
                     crossAxisAlignment: isExtended
                         ? CrossAxisAlignment.stretch
                         : CrossAxisAlignment.center,
                     children: [
-                      Row(
-                        mainAxisSize:
-                            isExtended ? MainAxisSize.max : MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(AppRadii.sm),
-                              border: Border.all(color: scheme.outlineVariant),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: Image.asset(
-                              'assets/images/app_logo.png',
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          if (isExtended) ...[
-                            const SizedBox(width: AppSpacing.sm + 2),
-                            Expanded(
-                              child: Text(
-                                AppConstants.appName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
+                      if (syncState.auth.isSignedIn) ...[
+                        _RailAccountInfo(
+                          extended: isExtended,
+                          displayName: syncState.auth.displayName,
+                          email: syncState.auth.email,
+                          onTap: () => setState(() => _selectedIndex = 3),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                      ],
                       isExtended
                           ? FilledButton.icon(
                               onPressed: _openAddTransaction,
@@ -155,7 +133,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       AppSpacing.lg,
                     ),
                     child: SizedBox(
-                      width: isExtended ? 184 : 48,
+                      width: isExtended ? 228 : 48,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: isExtended
@@ -263,6 +241,100 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
+class _RailAccountInfo extends StatelessWidget {
+  const _RailAccountInfo({
+    required this.extended,
+    required this.displayName,
+    required this.email,
+    required this.onTap,
+  });
+
+  final bool extended;
+  final String? displayName;
+  final String? email;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final hasName = displayName != null && displayName!.trim().isNotEmpty;
+    final hasEmail = email != null && email!.trim().isNotEmpty;
+    final primaryText = hasName
+        ? displayName!.trim()
+        : (hasEmail ? email!.trim() : 'Google Drive');
+    final secondaryText =
+        hasEmail && hasName && displayName!.trim() != email!.trim()
+            ? email!.trim()
+            : null;
+    final tooltip = secondaryText != null
+        ? '$primaryText\n$secondaryText'
+        : primaryText;
+
+    if (!extended) {
+      return IconButton(
+        onPressed: onTap,
+        tooltip: tooltip,
+        icon: const Icon(Icons.account_circle_outlined, size: 20),
+      );
+    }
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadii.sm),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          vertical: AppSpacing.xs,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(
+                Icons.account_circle_outlined,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    primaryText,
+                    maxLines: 2,
+                    softWrap: true,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: scheme.onSurface,
+                          height: 1.25,
+                        ),
+                  ),
+                  if (secondaryText != null) ...[
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      secondaryText,
+                      maxLines: 2,
+                      softWrap: true,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            fontSize: 11,
+                            height: 1.25,
+                          ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _RailSyncIndicator extends StatelessWidget {
   const _RailSyncIndicator({
     required this.extended,
@@ -318,7 +390,7 @@ class _RailSyncIndicator extends StatelessWidget {
     }
 
     return SizedBox(
-      width: 184,
+      width: 228,
       child: OutlinedButton(
         onPressed: busy ? null : onSync,
         child: Row(

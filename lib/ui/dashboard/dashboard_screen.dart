@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -151,18 +153,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             await ref.read(syncControllerProvider.notifier).syncNow();
           }
         },
-        child: CustomScrollView(
-          slivers: [
-            SliverConstrainedCrossAxis(
-              maxExtent: AppSpacing.maxDashboardWidth,
-              sliver: SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  hPad,
-                  AppSpacing.lg,
-                  hPad,
-                  AppSpacing.md,
-                ),
-                sliver: SliverToBoxAdapter(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final sidePad = math.max(
+              hPad,
+              (constraints.maxWidth - AppSpacing.maxDashboardWidth) / 2,
+            );
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    sidePad,
+                    AppSpacing.lg,
+                    sidePad,
+                    AppSpacing.md,
+                  ),
+                  sliver: SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -318,8 +324,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
                 ),
               ),
-            ),
-            transactionsAsync.when(
+              transactionsAsync.when(
               loading: () => const SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.all(AppSpacing.xxxl),
@@ -330,76 +335,71 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               ),
               error: (e, _) => SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.all(hPad),
+                  padding: EdgeInsets.all(sidePad),
                   child: Text('Failed to load transactions: $e'),
                 ),
               ),
               data: (records) {
                 if (records.isEmpty) {
-                  return SliverConstrainedCrossAxis(
-                    maxExtent: AppSpacing.maxDashboardWidth,
-                    sliver: SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: hPad,
-                          vertical: AppSpacing.xxxl,
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.receipt_long_outlined,
-                              size: 36,
-                              color: scheme.outline,
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            Text(
-                              filter.hasActiveFilters
-                                  ? 'No matching records'
-                                  : 'No transactions yet',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              filter.hasActiveFilters
-                                  ? 'Adjust filters or date range.'
-                                  : 'Add a record or import a file in Settings.',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            if (filter.hasActiveFilters)
-                              OutlinedButton.icon(
-                                onPressed: () {
-                                  _searchController.clear();
-                                  ref
-                                      .read(transactionFilterProvider.notifier)
-                                      .state = const TransactionFilter();
-                                },
-                                icon: const Icon(
-                                  Icons.clear_all_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('Clear filters'),
-                              )
-                            else
-                              FilledButton.icon(
-                                onPressed: widget.onAddTransaction,
-                                icon: const Icon(Icons.add_outlined, size: 18),
-                                label: const Text('Add record'),
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: sidePad,
+                        vertical: AppSpacing.xxxl,
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.receipt_long_outlined,
+                            size: 36,
+                            color: scheme.outline,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            filter.hasActiveFilters
+                                ? 'No matching records'
+                                : 'No transactions yet',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            filter.hasActiveFilters
+                                ? 'Adjust filters or date range.'
+                                : 'Add a record or import a file in Settings.',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          if (filter.hasActiveFilters)
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                _searchController.clear();
+                                ref
+                                    .read(transactionFilterProvider.notifier)
+                                    .state = const TransactionFilter();
+                              },
+                              icon: const Icon(
+                                Icons.clear_all_outlined,
+                                size: 18,
                               ),
-                          ],
-                        ),
+                              label: const Text('Clear filters'),
+                            )
+                          else
+                            FilledButton.icon(
+                              onPressed: widget.onAddTransaction,
+                              icon: const Icon(Icons.add_outlined, size: 18),
+                              label: const Text('Add record'),
+                            ),
+                        ],
                       ),
                     ),
                   );
                 }
 
                 final grouped = _groupByDate(records);
-                return SliverConstrainedCrossAxis(
-                  maxExtent: AppSpacing.maxDashboardWidth,
-                  sliver: SliverPadding(
-                    padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 96),
-                    sliver: SliverList.builder(
+                return SliverPadding(
+                  padding: EdgeInsets.fromLTRB(sidePad, 0, sidePad, 96),
+                  sliver: SliverList.builder(
                       itemCount: grouped.length,
                       itemBuilder: (context, idx) {
                         final entry = grouped[idx];
@@ -484,11 +484,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         );
                       },
                     ),
-                  ),
-                );
-              },
-            ),
-          ],
+                  );
+                },
+              ),
+            ],
+          );
+        },
         ),
       ),
     );

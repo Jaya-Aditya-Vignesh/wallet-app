@@ -467,70 +467,155 @@ class _CategorySpendingCard extends ConsumerWidget {
                 ),
               )
             else ...[
-              SizedBox(
-                height: 204,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    PieChart(
-                      PieChartData(
-                        centerSpaceRadius: 56,
-                        sectionsSpace: 2,
-                        pieTouchData: PieTouchData(
-                          touchCallback: (event, response) {
-                            final idx =
-                                response?.touchedSection?.touchedSectionIndex ??
-                                    -1;
-                            if (event is FlTapUpEvent &&
-                                idx >= 0 &&
-                                idx < items.length) {
-                              onSelectCategory(items[idx]);
-                              return;
-                            }
-                            if (!event.isInterestedForInteractions ||
-                                response == null ||
-                                response.touchedSection == null) {
-                              onTouch(-1);
-                              return;
-                            }
-                            onTouch(idx);
-                          },
-                        ),
-                        sections: [
-                          for (var i = 0; i < items.length; i++)
-                            PieChartSectionData(
-                              color: _sliceColor(items[i], i, isDrilledDown),
-                              value: items[i].total,
-                              radius: touchedIndex == i ||
-                                      (isDrilledDown &&
-                                          items[i].categoryId ==
-                                              expandedSubcategoryId)
-                                  ? 44
-                                  : 38,
-                              title: '',
-                            ),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
+              Builder(
+                builder: (context) {
+                  final hoveredItem =
+                      touchedIndex >= 0 && touchedIndex < items.length
+                          ? items[touchedIndex]
+                          : null;
+                  final hoveredColor = hoveredItem != null
+                      ? _sliceColor(hoveredItem, touchedIndex, isDrilledDown)
+                      : null;
+                  final hoveredPct = hoveredItem != null
+                      ? (hoveredItem.total / total) * 100
+                      : null;
+
+                  return SizedBox(
+                    height: 224,
+                    child: Stack(
+                      alignment: Alignment.center,
                       children: [
-                        Text(
-                          'Total',
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                        const SizedBox(height: AppSpacing.xxs),
-                        Text(
-                          CurrencyFormatter.formatCompact(total),
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontFeatures: kTabularFigures,
+                        PieChart(
+                          PieChartData(
+                            centerSpaceRadius: 58,
+                            sectionsSpace: 2,
+                            pieTouchData: PieTouchData(
+                              touchCallback: (event, response) {
+                                final idx = response
+                                        ?.touchedSection?.touchedSectionIndex ??
+                                    -1;
+                                if (event is FlTapUpEvent &&
+                                    idx >= 0 &&
+                                    idx < items.length) {
+                                  onSelectCategory(items[idx]);
+                                  return;
+                                }
+                                if (!event.isInterestedForInteractions ||
+                                    response == null ||
+                                    response.touchedSection == null) {
+                                  onTouch(-1);
+                                  return;
+                                }
+                                onTouch(idx);
+                              },
+                            ),
+                            sections: [
+                              for (var i = 0; i < items.length; i++)
+                                PieChartSectionData(
+                                  color: _sliceColor(
+                                    items[i],
+                                    i,
+                                    isDrilledDown,
                                   ),
+                                  value: items[i].total,
+                                  radius: touchedIndex == i ||
+                                          (isDrilledDown &&
+                                              items[i].categoryId ==
+                                                  expandedSubcategoryId)
+                                      ? 48
+                                      : 42,
+                                  title: '',
+                                ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: 104,
+                          child: hoveredItem != null
+                              ? Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Container(
+                                          width: 6,
+                                          height: 6,
+                                          decoration: BoxDecoration(
+                                            color: hoveredColor,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        const SizedBox(width: AppSpacing.xs),
+                                        Flexible(
+                                          child: Text(
+                                            hoveredItem.categoryName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall
+                                                ?.copyWith(
+                                                  color: scheme.onSurface,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: AppSpacing.xxs),
+                                    Text(
+                                      CurrencyFormatter.formatCompact(
+                                        hoveredItem.total,
+                                      ),
+                                      maxLines: 1,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            fontFeatures: kTabularFigures,
+                                          ),
+                                    ),
+                                    Text(
+                                      '${hoveredPct!.toStringAsFixed(1)}%',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            fontFeatures: kTabularFigures,
+                                          ),
+                                    ),
+                                  ],
+                                )
+                              : Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Total',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall,
+                                    ),
+                                    const SizedBox(height: AppSpacing.xxs),
+                                    Text(
+                                      CurrencyFormatter.formatCompact(total),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                            fontFeatures: kTabularFigures,
+                                          ),
+                                    ),
+                                  ],
+                                ),
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
               const SizedBox(height: AppSpacing.md),
               Divider(height: 1, color: scheme.outlineVariant),
@@ -609,15 +694,41 @@ class _BreakdownRow extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
-                      ),
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(AppRadii.sm),
+                          ),
+                          child: Icon(
+                            AppConstants.iconForKey(item.iconKey),
+                            size: 15,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: scheme.surface,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: AppSpacing.sm),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Text(
                         item.categoryName,
@@ -663,7 +774,7 @@ class _BreakdownRow extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.xs + 2),
                 Row(
                   children: [
-                    const SizedBox(width: AppSpacing.lg),
+                    const SizedBox(width: 40),
                     Expanded(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(2),
