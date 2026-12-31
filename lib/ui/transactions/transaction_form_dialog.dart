@@ -127,59 +127,95 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
     super.dispose();
   }
 
+  static final _operators = RegExp(r'[+\-*/]');
+
   bool _isExpression(String raw) {
-    final cleaned = raw.replaceAll(',', '').replaceAll(' ', '');
-    return RegExp(r'^(\d+(?:\.\d+)?)([+\-*/])(\d+(?:\.\d+)?)$')
-        .hasMatch(cleaned);
+    final cleaned = raw
+        .replaceAll(',', '')
+        .replaceAll(' ', '')
+        .replaceAll('×', '*')
+        .replaceAll('÷', '/');
+    if (cleaned.isEmpty) return false;
+    return _operators.hasMatch(cleaned.substring(cleaned.startsWith('-') ? 1 : 0));
   }
 
-  double? _evaluateAmountExpression(String raw) {
-    final cleaned = raw.replaceAll(',', '').replaceAll(' ', '');
-    if (cleaned.isEmpty) return null;
-    final direct = double.tryParse(cleaned);
-    if (direct != null) return direct > 0 ? direct : null;
-
-    final match = RegExp(r'^(\d+(?:\.\d+)?)([+\-*/])(\d+(?:\.\d+)?)$')
-        .firstMatch(cleaned);
-    if (match == null) return null;
-    final a = double.tryParse(match.group(1)!);
-    final op = match.group(2)!;
-    final b = double.tryParse(match.group(3)!);
-    if (a == null || b == null) return null;
-    double result;
-    switch (op) {
-      case '+':
-        result = a + b;
-      case '-':
-        result = a - b;
-      case '*':
-        result = a * b;
-      case '/':
-        if (b == 0) return null;
-        result = a / b;
-      default:
-        return null;
+  /// Evaluates chained arithmetic expressions (e.g. `100+50+25`, `2*30-10`,
+  /// `500/4+20.5`) with standard operator precedence (`*`/`/` before `+`/`-`).
+  double? _evaluateAmountExpression(String raw, {bool requirePositive = true}) {
+    var cleaned = raw
+        .replaceAll(',', '')
+        .replaceAll(' ', '')
+        .replaceAll('×', '*')
+        .replaceAll('÷', '/');
+    // Trim any trailing operator so pressing `=` on `100+50+` still evaluates.
+    while (cleaned.isNotEmpty &&
+        const ['+', '-', '*', '/'].contains(cleaned[cleaned.length - 1])) {
+      cleaned = cleaned.substring(0, cleaned.length - 1);
     }
-    return result > 0 ? result : null;
+    if (cleaned.isEmpty) return null;
+
+    final direct = double.tryParse(cleaned);
+    if (direct != null) {
+      if (!direct.isFinite) return null;
+      return (!requirePositive || direct > 0) ? direct : null;
+    }
+
+    final result = _ArithmeticParser(cleaned).parse();
+    if (result == null || !result.isFinite) return null;
+    return (!requirePositive || result > 0) ? result : null;
+  }
+
+  String _formatEvaluatedAmount(double value) {
+    // Round tiny floating-point noise like 0.30000000000000004.
+    final rounded = (value * 100).round() / 100;
+    if (rounded == rounded.truncateToDouble()) {
+      return rounded.toStringAsFixed(0);
+    }
+    final fixed = rounded.toStringAsFixed(2);
+    return fixed.endsWith('0') ? fixed.substring(0, fixed.length - 1) : fixed;
+  }
+
+  void _setAmountText(String next) {
+    _amountController.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
   }
 
   void _onNumpadKey(String key) {
     final text = _amountController.text;
+    const ops = ['+', '-', '*', '/'];
+
     if (key == 'C') {
-      _amountController.clear();
+      _setAmountText('');
     } else if (key == '⌫') {
       if (text.isNotEmpty) {
-        _amountController.text = text.substring(0, text.length - 1);
+        _setAmountText(text.substring(0, text.length - 1));
       }
     } else if (key == '=') {
-      final evaluated = _evaluateAmountExpression(text);
+      final evaluated = _evaluateAmountExpression(text, requirePositive: false);
       if (evaluated != null) {
-        _amountController.text = evaluated % 1 == 0
-            ? evaluated.toStringAsFixed(0)
-            : evaluated.toStringAsFixed(2);
+        _setAmountText(_formatEvaluatedAmount(evaluated));
+      }
+    } else if (ops.contains(key)) {
+      if (text.isEmpty) {
+        if (key == '-') _setAmountText('-');
+      } else if (ops.contains(text[text.length - 1])) {
+        // Replace duplicate trailing operator instead of creating `100++`.
+        _setAmountText('${text.substring(0, text.length - 1)}$key');
+      } else {
+        _setAmountText('$text$key');
+      }
+    } else if (key == '.') {
+      final parts = text.split(_operators);
+      final currentNumber = parts.isNotEmpty ? parts.last : '';
+      if (!currentNumber.contains('.')) {
+        _setAmountText(
+          currentNumber.isEmpty ? '${text}0.' : '$text.',
+        );
       }
     } else {
-      _amountController.text = '$text$key';
+      _setAmountText('$text$key');
     }
     setState(() {});
   }
@@ -668,7 +704,34 @@ class _TransactionFormViewState extends ConsumerState<TransactionFormView> {
                                             .numberWithOptions(
                                           decimal: true,
                                         ),
-                                        onChanged: (_) => setState(() {}),
+                                        onChanged: (value) {
+                                          if (value.endsWith('=')) {
+                                            final expr = value.substring(
+                                              0,
+                                              value.length - 1,
+                                            );
+                                            final evaluated =
+                                                _evaluateAmountExpression(
+                                              expr,
+                                              requirePositive: false,
+                                            );
+                                            _setAmountText(
+                                              evaluated != null
+                                                  ? _formatEvaluatedAmount(
+                                                      evaluated,
+                                                    )
+                                                  : expr,
+                                            );
+                                          }
+                                          setState(() {});
+                                        },
+                                        onSubmitted: (_) {
+                                          if (_isExpression(
+                                            _amountController.text,
+                                          )) {
+                                            _onNumpadKey('=');
+                                          }
+                                        },
                                         style: TextStyle(
                                           fontSize: 36,
                                           height: 1.15,
@@ -1740,5 +1803,83 @@ class _QuickNumpad extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Minimal recursive-descent arithmetic parser supporting chained `+`, `-`,
+/// `*`, `/` with standard precedence and unary leading `+`/`-`.
+class _ArithmeticParser {
+  _ArithmeticParser(this._input);
+
+  final String _input;
+  int _pos = 0;
+
+  double? parse() {
+    try {
+      final result = _parseExpression();
+      if (_pos != _input.length) return null;
+      return result.isFinite ? result : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  double _parseExpression() {
+    var value = _parseTerm();
+    while (_pos < _input.length) {
+      final ch = _input[_pos];
+      if (ch == '+' || ch == '-') {
+        _pos++;
+        final rhs = _parseTerm();
+        value = ch == '+' ? value + rhs : value - rhs;
+      } else {
+        break;
+      }
+    }
+    return value;
+  }
+
+  double _parseTerm() {
+    var value = _parseFactor();
+    while (_pos < _input.length) {
+      final ch = _input[_pos];
+      if (ch == '*' || ch == '/') {
+        _pos++;
+        final rhs = _parseFactor();
+        if (ch == '/' && rhs == 0) {
+          throw StateError('Division by zero');
+        }
+        value = ch == '*' ? value * rhs : value / rhs;
+      } else {
+        break;
+      }
+    }
+    return value;
+  }
+
+  double _parseFactor() {
+    if (_pos < _input.length &&
+        (_input[_pos] == '+' || _input[_pos] == '-')) {
+      final sign = _input[_pos] == '-' ? -1.0 : 1.0;
+      _pos++;
+      return sign * _parseFactor();
+    }
+    final start = _pos;
+    var hasDot = false;
+    while (_pos < _input.length) {
+      final code = _input.codeUnitAt(_pos);
+      if (code >= 48 && code <= 57) {
+        _pos++;
+      } else if (code == 46 && !hasDot) {
+        hasDot = true;
+        _pos++;
+      } else {
+        break;
+      }
+    }
+    if (_pos == start) {
+      throw const FormatException('Expected number');
+    }
+    return double.parse(_input.substring(start, _pos));
   }
 }
