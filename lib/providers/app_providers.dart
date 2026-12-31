@@ -205,6 +205,31 @@ final analyticsPeriodProvider = StateProvider<AnalyticsPeriod>(
   (ref) => AnalyticsPeriod.sixMonths,
 );
 
+/// When non-null (first day of a month in local time), Analytics focuses strictly
+/// on that single calendar month instead of the rolling [analyticsPeriodProvider].
+final selectedAnalyticsMonthProvider = StateProvider<DateTime?>((ref) => null);
+
+/// Effective UTC millisecond range shared by all Analytics providers.
+final analyticsRangeProvider = Provider<({int? startMs, int? endMs})>((ref) {
+  final selectedMonth = ref.watch(selectedAnalyticsMonthProvider);
+  if (selectedMonth != null) {
+    final start = DateTime(selectedMonth.year, selectedMonth.month, 1)
+        .toUtc()
+        .millisecondsSinceEpoch;
+    final end = DateTime(
+      selectedMonth.year,
+      selectedMonth.month + 1,
+      0,
+      23,
+      59,
+      59,
+      999,
+    ).toUtc().millisecondsSinceEpoch;
+    return (startMs: start, endMs: end);
+  }
+  return ref.watch(analyticsPeriodProvider).range();
+});
+
 /// 'expense' | 'income' toggle for the category drill-down chart.
 final analyticsBreakdownTypeProvider = StateProvider<String>((ref) => 'expense');
 
@@ -236,7 +261,12 @@ final analyticsSnapshotProvider = FutureProvider<AnalyticsSnapshot>((ref) async 
   final period = ref.watch(analyticsPeriodProvider);
   final breakdownType = ref.watch(analyticsBreakdownTypeProvider);
   final services = ref.watch(appServicesProvider);
-  final range = period.range();
+  final range = ref.watch(analyticsRangeProvider);
+  final cashFlowRange = ref.watch(selectedAnalyticsMonthProvider) != null
+      ? (period == AnalyticsPeriod.thisMonth
+          ? AnalyticsPeriod.sixMonths.range()
+          : period.range())
+      : range;
 
   final results = await Future.wait([
     services.transactionDao.getPeriodSummary(
@@ -249,8 +279,8 @@ final analyticsSnapshotProvider = FutureProvider<AnalyticsSnapshot>((ref) async 
       type: breakdownType,
     ),
     services.transactionDao.getMonthlyCashFlow(
-      startDateMs: range.startMs,
-      endDateMs: range.endMs,
+      startDateMs: cashFlowRange.startMs,
+      endDateMs: cashFlowRange.endMs,
     ),
     services.transactionDao.getBalanceTrend(
       startDateMs: range.startMs,
@@ -271,10 +301,9 @@ final subcategoryDrilldownProvider =
   ref.watch(dataRevisionProvider);
   final selectedParent = ref.watch(selectedAnalyticsParentProvider);
   if (selectedParent == null) return const [];
-  final period = ref.watch(analyticsPeriodProvider);
   final breakdownType = ref.watch(analyticsBreakdownTypeProvider);
   final services = ref.watch(appServicesProvider);
-  final range = period.range();
+  final range = ref.watch(analyticsRangeProvider);
 
   return services.transactionDao.getSpendingBySubcategory(
     parentCategoryId: selectedParent.id,
@@ -288,10 +317,9 @@ final subcategoryTransactionsProvider =
     FutureProvider.family<List<TransactionRecord>, String>(
   (ref, categoryId) async {
     ref.watch(dataRevisionProvider);
-    final period = ref.watch(analyticsPeriodProvider);
     final breakdownType = ref.watch(analyticsBreakdownTypeProvider);
     final services = ref.watch(appServicesProvider);
-    final range = period.range();
+    final range = ref.watch(analyticsRangeProvider);
 
     return services.transactionDao.queryFiltered(
       TransactionFilter(

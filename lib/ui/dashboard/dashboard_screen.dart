@@ -876,6 +876,61 @@ class _FilterBar extends StatelessWidget {
   final ValueChanged<TransactionFilter> onFilterChanged;
   final VoidCallback onClearAll;
 
+  static const _allSentinel = '__all__';
+
+  Future<String?> _showChipMenu({
+    required BuildContext chipContext,
+    required List<({String value, String label, bool selected})> items,
+  }) async {
+    final renderBox = chipContext.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(chipContext).context.findRenderObject() as RenderBox?;
+    if (renderBox == null || overlay == null) return null;
+    final position = RelativeRect.fromRect(
+      Rect.fromPoints(
+        renderBox.localToGlobal(Offset(0, renderBox.size.height),
+            ancestor: overlay),
+        renderBox.localToGlobal(renderBox.size.bottomRight(Offset.zero),
+            ancestor: overlay),
+      ),
+      Offset.zero & overlay.size,
+    );
+    return showMenu<String>(
+      context: chipContext,
+      position: position,
+      items: [
+        for (final item in items)
+          PopupMenuItem<String>(
+            value: item.value,
+            child: Row(
+              children: [
+                Icon(
+                  item.selected
+                      ? Icons.check_rounded
+                      : Icons.circle_outlined,
+                  size: 17,
+                  color: item.selected
+                      ? Theme.of(chipContext).colorScheme.primary
+                      : Colors.transparent,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    item.label,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight:
+                          item.selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dateLabel = filter.startDateMs != null && filter.endDateMs != null
@@ -920,61 +975,99 @@ class _FilterBar extends StatelessWidget {
                     : null,
               ),
               const SizedBox(width: 8),
-              PopupMenuButton<String?>(
-                onSelected: (val) => onFilterChanged(
-                  val == null
-                      ? filter.copyWith(clearType: true)
-                      : filter.copyWith(type: val),
-                ),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: null, child: Text('All types')),
-                  PopupMenuItem(value: 'expense', child: Text('Expense')),
-                  PopupMenuItem(value: 'income', child: Text('Income')),
-                  PopupMenuItem(value: 'transfer', child: Text('Transfer')),
-                ],
-                child: IgnorePointer(
-                  child: FilterChip(
-                    avatar: const Icon(Icons.swap_vert_rounded, size: 16),
-                    label: Text(
-                      filter.type == null
-                          ? 'Type'
-                          : filter.type![0].toUpperCase() +
-                              filter.type!.substring(1),
-                    ),
-                    selected: filter.type != null,
-                    onSelected: (_) {},
+              Builder(
+                builder: (chipCtx) => FilterChip(
+                  avatar: const Icon(Icons.swap_vert_rounded, size: 16),
+                  label: Text(
+                    filter.type == null
+                        ? 'Type'
+                        : filter.type![0].toUpperCase() +
+                            filter.type!.substring(1),
                   ),
+                  selected: filter.type != null,
+                  onSelected: (_) async {
+                    final val = await _showChipMenu(
+                      chipContext: chipCtx,
+                      items: [
+                        (
+                          value: _allSentinel,
+                          label: 'All types',
+                          selected: filter.type == null,
+                        ),
+                        (
+                          value: 'expense',
+                          label: 'Expense',
+                          selected: filter.type == 'expense',
+                        ),
+                        (
+                          value: 'income',
+                          label: 'Income',
+                          selected: filter.type == 'income',
+                        ),
+                        (
+                          value: 'transfer',
+                          label: 'Transfer',
+                          selected: filter.type == 'transfer',
+                        ),
+                      ],
+                    );
+                    if (val == null) return;
+                    onFilterChanged(
+                      val == _allSentinel
+                          ? filter.copyWith(clearType: true)
+                          : filter.copyWith(type: val),
+                    );
+                  },
+                  onDeleted: filter.type != null
+                      ? () => onFilterChanged(filter.copyWith(clearType: true))
+                      : null,
                 ),
               ),
               const SizedBox(width: 8),
               if (accounts.isNotEmpty) ...[
-                PopupMenuButton<String?>(
-                  onSelected: (val) => onFilterChanged(
-                    val == null
-                        ? filter.copyWith(clearAccountId: true)
-                        : filter.copyWith(accountId: val),
-                  ),
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(value: null, child: Text('All accounts')),
-                    for (final a in accounts)
-                      PopupMenuItem(value: a.id, child: Text(a.name)),
-                  ],
-                  child: IgnorePointer(
-                    child: FilterChip(
-                      avatar: const Icon(Icons.account_balance_outlined, size: 16),
-                      label: Text(
-                        filter.accountId == null
-                            ? 'Account'
-                            : accounts
-                                .firstWhere(
-                                  (a) => a.id == filter.accountId,
-                                  orElse: () => accounts.first,
-                                )
-                                .name,
-                      ),
-                      selected: filter.accountId != null,
-                      onSelected: (_) {},
+                Builder(
+                  builder: (chipCtx) => FilterChip(
+                    avatar: const Icon(Icons.account_balance_outlined, size: 16),
+                    label: Text(
+                      filter.accountId == null
+                          ? 'Account'
+                          : accounts
+                              .firstWhere(
+                                (a) => a.id == filter.accountId,
+                                orElse: () => accounts.first,
+                              )
+                              .name,
                     ),
+                    selected: filter.accountId != null,
+                    onSelected: (_) async {
+                      final val = await _showChipMenu(
+                        chipContext: chipCtx,
+                        items: [
+                          (
+                            value: _allSentinel,
+                            label: 'All accounts',
+                            selected: filter.accountId == null,
+                          ),
+                          for (final a in accounts)
+                            (
+                              value: a.id,
+                              label: a.name,
+                              selected: filter.accountId == a.id,
+                            ),
+                        ],
+                      );
+                      if (val == null) return;
+                      onFilterChanged(
+                        val == _allSentinel
+                            ? filter.copyWith(clearAccountId: true)
+                            : filter.copyWith(accountId: val),
+                      );
+                    },
+                    onDeleted: filter.accountId != null
+                        ? () => onFilterChanged(
+                              filter.copyWith(clearAccountId: true),
+                            )
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1021,26 +1114,41 @@ class _FilterBar extends StatelessWidget {
                 const SizedBox(width: 8),
               ],
               if (labels.isNotEmpty) ...[
-                PopupMenuButton<String?>(
-                  onSelected: (val) => onFilterChanged(
-                    val == null
-                        ? filter.copyWith(clearLabel: true)
-                        : filter.copyWith(label: val),
-                  ),
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(value: null, child: Text('All labels')),
-                    for (final l in labels)
-                      PopupMenuItem(value: l, child: Text('#$l')),
-                  ],
-                  child: IgnorePointer(
-                    child: FilterChip(
-                      avatar: const Icon(Icons.label_outline, size: 16),
-                      label: Text(
-                        filter.label == null ? 'Label' : '#${filter.label}',
-                      ),
-                      selected: filter.label != null,
-                      onSelected: (_) {},
+                Builder(
+                  builder: (chipCtx) => FilterChip(
+                    avatar: const Icon(Icons.label_outline, size: 16),
+                    label: Text(
+                      filter.label == null ? 'Label' : '#${filter.label}',
                     ),
+                    selected: filter.label != null,
+                    onSelected: (_) async {
+                      final val = await _showChipMenu(
+                        chipContext: chipCtx,
+                        items: [
+                          (
+                            value: _allSentinel,
+                            label: 'All labels',
+                            selected: filter.label == null,
+                          ),
+                          for (final l in labels)
+                            (
+                              value: l,
+                              label: '#$l',
+                              selected: filter.label == l,
+                            ),
+                        ],
+                      );
+                      if (val == null) return;
+                      onFilterChanged(
+                        val == _allSentinel
+                            ? filter.copyWith(clearLabel: true)
+                            : filter.copyWith(label: val),
+                      );
+                    },
+                    onDeleted: filter.label != null
+                        ? () =>
+                            onFilterChanged(filter.copyWith(clearLabel: true))
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1122,13 +1230,15 @@ class _TransactionTile extends StatelessWidget {
                 : '')),
       if (record.paymentType != null && record.paymentType!.isNotEmpty)
         record.paymentType!,
-      if (record.note != null && record.note!.isNotEmpty) record.note!,
     ].where((s) => s.isNotEmpty).toList(growable: false);
 
+    final description = record.note?.trim() ?? '';
     final tags = record.labelList;
+    final scheme = Theme.of(context).colorScheme;
 
     return ListTile(
       onTap: onTap,
+      isThreeLine: description.isNotEmpty,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       leading: CircleAvatar(
         backgroundColor: badgeColor.withValues(alpha: 0.14),
@@ -1149,6 +1259,22 @@ class _TransactionTile extends StatelessWidget {
               subtitleParts.join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
+          if (description.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurface.withValues(alpha: 0.85),
+                      height: 1.25,
+                    ),
+              ),
             ),
           if (tags.isNotEmpty)
             Padding(
@@ -1164,9 +1290,7 @@ class _TransactionTile extends StatelessWidget {
                         vertical: 1,
                       ),
                       decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
+                        color: scheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
