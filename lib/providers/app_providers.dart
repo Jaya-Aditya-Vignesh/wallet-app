@@ -1,7 +1,9 @@
-import 'package:flutter/foundation.dart' show immutable;
+import 'package:flutter/material.dart' show Brightness, ThemeMode, immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/device_id_service.dart';
+import '../core/theme.dart';
+import '../core/theme_preferences.dart';
 import '../data/db/account_dao.dart';
 import '../data/db/app_database.dart';
 import '../data/db/category_dao.dart';
@@ -29,6 +31,8 @@ class AppServices {
     required this.syncEngine,
     required this.importer,
     required this.exporter,
+    required this.themePreferences,
+    required this.initialThemeSettings,
   });
 
   final String deviceId;
@@ -42,7 +46,43 @@ class AppServices {
   final DeltaSyncEngine syncEngine;
   final WalletImporter importer;
   final BackupExporter exporter;
+  final ThemePreferencesService themePreferences;
+  final AppThemeSettings initialThemeSettings;
 }
+
+class ThemeSettingsController extends StateNotifier<AppThemeSettings> {
+  ThemeSettingsController(this._service, AppThemeSettings initial)
+      : super(initial);
+
+  final ThemePreferencesService _service;
+
+  Future<void> setMode(ThemeMode mode) async {
+    final next = state.copyWith(mode: mode);
+    state = next;
+    await _service.save(next);
+  }
+
+  Future<void> setPalette(AppThemePalette palette) async {
+    final next = state.copyWith(palette: palette);
+    state = next;
+    await _service.save(next);
+  }
+
+  Future<void> toggleDarkLight(Brightness currentBrightness) async {
+    final nextMode =
+        currentBrightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark;
+    await setMode(nextMode);
+  }
+}
+
+final themeSettingsProvider =
+    StateNotifierProvider<ThemeSettingsController, AppThemeSettings>((ref) {
+  final services = ref.watch(appServicesProvider);
+  return ThemeSettingsController(
+    services.themePreferences,
+    services.initialThemeSettings,
+  );
+});
 
 final appServicesProvider = Provider<AppServices>((ref) {
   throw UnimplementedError('appServicesProvider must be overridden in main()');
@@ -456,6 +496,9 @@ Future<AppServices> initializeAppServices() async {
     transactionDao: transactionDao,
     deviceId: deviceId,
   );
+  final themePreferences =
+      ThemePreferencesService(deviceIdService: deviceIdService);
+  final initialThemeSettings = await themePreferences.load();
 
   return AppServices(
     deviceId: deviceId,
@@ -469,5 +512,7 @@ Future<AppServices> initializeAppServices() async {
     syncEngine: syncEngine,
     importer: importer,
     exporter: exporter,
+    themePreferences: themePreferences,
+    initialThemeSettings: initialThemeSettings,
   );
 }

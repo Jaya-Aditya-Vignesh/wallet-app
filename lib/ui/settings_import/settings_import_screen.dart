@@ -11,6 +11,7 @@ import '../../core/currency_formatter.dart';
 import '../../core/theme.dart';
 import '../../data/importer/wallet_importer.dart';
 import '../../providers/app_providers.dart';
+import '../widgets/theme_picker_sheet.dart';
 
 class SettingsImportScreen extends ConsumerStatefulWidget {
   const SettingsImportScreen({super.key});
@@ -134,6 +135,8 @@ class _SettingsImportScreenState extends ConsumerState<SettingsImportScreen> {
   Widget build(BuildContext context) {
     final services = ref.watch(appServicesProvider);
     final syncState = ref.watch(syncControllerProvider);
+    final themeSettings = ref.watch(themeSettingsProvider);
+    final themeController = ref.read(themeSettingsProvider.notifier);
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 920;
 
@@ -152,6 +155,66 @@ class _SettingsImportScreenState extends ConsumerState<SettingsImportScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // 0. Appearance & Themes
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 19,
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
+                              foregroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
+                              child: const Icon(Icons.palette_outlined, size: 20),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Appearance & Themes',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  Text(
+                                    'Personalize light/dark mode and accent palette.',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        ThemeAppearanceControls(
+                          settings: themeSettings,
+                          onModeChanged: themeController.setMode,
+                          onPaletteChanged: themeController.setPalette,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
                 // 1. Google Drive Sync & Device Identity
                 _SyncSettingsCard(
                   deviceId: services.deviceId,

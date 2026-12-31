@@ -463,84 +463,179 @@ class _AccountsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final accountsAsync = ref.watch(accountsWithBalancesProvider);
+    final finance = context.financeColors;
     return accountsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Error: $e')),
       data: (items) {
         if (items.isEmpty) {
-          return const Center(
+          return Center(
             child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'No accounts yet. Tap "Add Account" to create one.',
-                textAlign: TextAlign.center,
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.account_balance_outlined,
+                    size: 52,
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'No accounts yet. Tap "Add Account" to create one.',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
             ),
           );
         }
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-          itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
-          itemBuilder: (context, idx) {
-            final item = items[idx];
-            final acc = item.account;
-            final icon = AppConstants.accountTypeIcons[acc.type] ??
-                Icons.wallet_outlined;
-            final typeLabel = AppConstants.accountTypeLabels[acc.type] ?? acc.type;
+        final totalBalance =
+            items.fold<double>(0.0, (sum, item) => sum + item.balance);
 
-            return Card(
-              margin: EdgeInsets.zero,
-              child: ListTile(
-                onTap: () => onEdit(acc),
-                leading: CircleAvatar(
-                  backgroundColor:
-                      Theme.of(context).colorScheme.primaryContainer,
-                  foregroundColor:
-                      Theme.of(context).colorScheme.onPrimaryContainer,
-                  child: Icon(icon),
-                ),
-                title: Text(
-                  acc.name,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  '$typeLabel · Initial: ${CurrencyFormatter.format(acc.initialBalance, currency: acc.currency)}',
-                ),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      CurrencyFormatter.format(
-                        item.balance,
-                        currency: acc.currency,
-                      ),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        color: item.balance < 0
-                            ? context.financeColors.expense
-                            : Theme.of(context).colorScheme.onSurface,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 880),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    gradient: LinearGradient(
+                      colors: [finance.heroStart, finance.heroEnd],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-                    Text(
-                      acc.currency,
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ],
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Combined Balance',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.85),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              CurrencyFormatter.format(totalBalance),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '${items.length} ${items.length == 1 ? 'account' : 'accounts'}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+                for (var i = 0; i < items.length; i++) ...[
+                  Builder(
+                    builder: (context) {
+                      final item = items[i];
+                      final acc = item.account;
+                      final icon = AppConstants.accountTypeIcons[acc.type] ??
+                          Icons.wallet_outlined;
+                      final typeLabel =
+                          AppConstants.accountTypeLabels[acc.type] ?? acc.type;
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            onTap: () => onEdit(acc),
+                            leading: CircleAvatar(
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
+                              foregroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
+                              child: Icon(icon),
+                            ),
+                            title: Text(
+                              acc.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: Text(
+                              '$typeLabel · Initial: ${CurrencyFormatter.format(acc.initialBalance, currency: acc.currency)}',
+                            ),
+                            trailing: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  CurrencyFormatter.format(
+                                    item.balance,
+                                    currency: acc.currency,
+                                  ),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 15,
+                                    color: item.balance < 0
+                                        ? context.financeColors.expense
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  acc.currency,
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
         );
       },
     );
   }
 }
 
-class _CategoriesTab extends ConsumerWidget {
+class _CategoriesTab extends ConsumerStatefulWidget {
   const _CategoriesTab({
     required this.typeFilter,
     required this.onTypeChanged,
@@ -554,136 +649,251 @@ class _CategoriesTab extends ConsumerWidget {
   final ValueChanged<Category> onAddSubcategory;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CategoriesTab> createState() => _CategoriesTabState();
+}
+
+class _CategoriesTabState extends ConsumerState<_CategoriesTab> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(categoriesProvider);
+    final scheme = Theme.of(context).colorScheme;
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-          child: SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'expense', label: Text('Expense')),
-              ButtonSegment(value: 'income', label: Text('Income')),
-            ],
-            selected: {typeFilter},
-            onSelectionChanged: (s) => onTypeChanged(s.first),
-          ),
-        ),
-        Expanded(
-          child: categoriesAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('Error: $e')),
-            data: (all) {
-              final filtered =
-                  all.where((c) => c.type == typeFilter).toList(growable: false);
-              if (filtered.isEmpty) {
-                return Center(
-                  child: Text('No $typeFilter categories yet.'),
-                );
-              }
-              final parents =
-                  filtered.where((c) => !c.isSubcategory).toList(growable: false);
-              final childrenByParent = <String, List<Category>>{};
-              for (final c in filtered.where((c) => c.isSubcategory)) {
-                childrenByParent.putIfAbsent(c.parentId!, () => []).add(c);
-              }
-
-              return ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                itemCount: parents.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (context, idx) {
-                  final parent = parents[idx];
-                  final children =
-                      childrenByParent[parent.id] ?? const <Category>[];
-                  final color = AppConstants.parseColorHex(parent.color);
-
-                  return Card(
-                    margin: EdgeInsets.zero,
-                    clipBehavior: Clip.antiAlias,
-                    child: Theme(
-                      data: Theme.of(context).copyWith(
-                        dividerColor: Colors.transparent,
-                      ),
-                      child: ExpansionTile(
-                        leading: CircleAvatar(
-                          backgroundColor: color.withValues(alpha: 0.16),
-                          foregroundColor: color,
-                          child: Icon(AppConstants.iconForKey(parent.icon)),
-                        ),
-                        title: Text(
-                          parent.name,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text(
-                          children.isEmpty
-                              ? 'No subcategories'
-                              : '${children.length} ${children.length == 1 ? 'subcategory' : 'subcategories'}',
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Add subcategory',
-                              onPressed: () => onAddSubcategory(parent),
-                              icon: const Icon(Icons.add_circle_outline, size: 20),
-                            ),
-                            IconButton(
-                              tooltip: 'Edit category',
-                              onPressed: () => onEdit(parent),
-                              icon: const Icon(Icons.edit_outlined, size: 18),
-                            ),
-                            const Icon(Icons.expand_more),
-                          ],
-                        ),
-                        children: [
-                          if (children.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(72, 0, 16, 12),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
-                                  onPressed: () => onAddSubcategory(parent),
-                                  icon: const Icon(Icons.add, size: 16),
-                                  label: const Text('Add first subcategory'),
-                                ),
-                              ),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 880),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'expense', label: Text('Expense')),
+                      ButtonSegment(value: 'income', label: Text('Income')),
+                    ],
+                    selected: {widget.typeFilter},
+                    onSelectionChanged: (s) => widget.onTypeChanged(s.first),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _searchController,
+                    onChanged: (v) => setState(() => _query = v),
+                    decoration: InputDecoration(
+                      hintText: 'Search categories or subcategories...',
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      isDense: true,
+                      suffixIcon: _query.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _query = '');
+                              },
                             )
-                          else
-                            for (final child in children) ...[
-                              const Divider(height: 1, indent: 64),
-                              ListTile(
-                                onTap: () => onEdit(child),
-                                contentPadding:
-                                    const EdgeInsets.only(left: 56, right: 16),
-                                leading: CircleAvatar(
-                                  radius: 15,
-                                  backgroundColor:
-                                      AppConstants.parseColorHex(child.color)
-                                          .withValues(alpha: 0.16),
-                                  foregroundColor:
-                                      AppConstants.parseColorHex(child.color),
-                                  child: Icon(
-                                    AppConstants.iconForKey(child.icon),
-                                    size: 16,
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: categoriesAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => Center(child: Text('Error: $e')),
+                data: (all) {
+                  final filtered = all
+                      .where((c) => c.type == widget.typeFilter)
+                      .toList(growable: false);
+                  if (filtered.isEmpty) {
+                    return Center(
+                      child: Text('No ${widget.typeFilter} categories yet.'),
+                    );
+                  }
+                  final parents = filtered
+                      .where((c) => !c.isSubcategory)
+                      .toList(growable: false);
+                  final childrenByParent = <String, List<Category>>{};
+                  for (final c in filtered.where((c) => c.isSubcategory)) {
+                    childrenByParent.putIfAbsent(c.parentId!, () => []).add(c);
+                  }
+
+                  final needle = _query.trim().toLowerCase();
+                  final visibleParents = needle.isEmpty
+                      ? parents
+                      : parents.where((p) {
+                          if (p.name.toLowerCase().contains(needle)) {
+                            return true;
+                          }
+                          final children =
+                              childrenByParent[p.id] ?? const <Category>[];
+                          return children.any(
+                            (ch) => ch.name.toLowerCase().contains(needle),
+                          );
+                        }).toList(growable: false);
+
+                  if (visibleParents.isEmpty) {
+                    return Center(
+                      child: Text(
+                        'No categories matching "${_query.trim()}".',
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    );
+                  }
+
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                    itemCount: visibleParents.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, idx) {
+                      final parent = visibleParents[idx];
+                      final allChildren =
+                          childrenByParent[parent.id] ?? const <Category>[];
+                      final children = needle.isEmpty ||
+                              parent.name.toLowerCase().contains(needle)
+                          ? allChildren
+                          : allChildren
+                              .where(
+                                (ch) =>
+                                    ch.name.toLowerCase().contains(needle),
+                              )
+                              .toList(growable: false);
+                      final color = AppConstants.parseColorHex(parent.color);
+
+                      return Card(
+                        margin: EdgeInsets.zero,
+                        clipBehavior: Clip.antiAlias,
+                        child: Theme(
+                          data: Theme.of(context).copyWith(
+                            dividerColor: Colors.transparent,
+                          ),
+                          child: ExpansionTile(
+                            initiallyExpanded: needle.isNotEmpty,
+                            leading: CircleAvatar(
+                              backgroundColor: color.withValues(alpha: 0.16),
+                              foregroundColor: color,
+                              child: Icon(AppConstants.iconForKey(parent.icon)),
+                            ),
+                            title: Text(
+                              parent.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: Text(
+                              allChildren.isEmpty
+                                  ? 'No subcategories'
+                                  : '${allChildren.length} ${allChildren.length == 1 ? 'subcategory' : 'subcategories'}',
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Add subcategory',
+                                  onPressed: () =>
+                                      widget.onAddSubcategory(parent),
+                                  icon: const Icon(
+                                    Icons.add_circle_outline,
+                                    size: 20,
                                   ),
                                 ),
-                                title: Text(child.name),
-                                trailing:
-                                    const Icon(Icons.edit_outlined, size: 16),
-                              ),
+                                IconButton(
+                                  tooltip: 'Edit category',
+                                  onPressed: () => widget.onEdit(parent),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 18,
+                                  ),
+                                ),
+                                const Icon(Icons.expand_more),
+                              ],
+                            ),
+                            children: [
+                              if (children.isEmpty)
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(72, 0, 16, 12),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton.icon(
+                                      onPressed: () =>
+                                          widget.onAddSubcategory(parent),
+                                      icon: const Icon(Icons.add, size: 16),
+                                      label:
+                                          const Text('Add first subcategory'),
+                                    ),
+                                  ),
+                                )
+                              else
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                                  child: Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      for (final child in children)
+                                        ActionChip(
+                                          avatar: CircleAvatar(
+                                            radius: 12,
+                                            backgroundColor:
+                                                AppConstants.parseColorHex(
+                                              child.color,
+                                            ).withValues(alpha: 0.16),
+                                            foregroundColor:
+                                                AppConstants.parseColorHex(
+                                              child.color,
+                                            ),
+                                            child: Icon(
+                                              AppConstants.iconForKey(
+                                                child.icon,
+                                              ),
+                                              size: 13,
+                                            ),
+                                          ),
+                                          label: Text(child.name),
+                                          onPressed: () => widget.onEdit(child),
+                                        ),
+                                      ActionChip(
+                                        avatar: Icon(
+                                          Icons.add_rounded,
+                                          size: 16,
+                                          color: scheme.primary,
+                                        ),
+                                        label: Text(
+                                          'Add',
+                                          style: TextStyle(
+                                            color: scheme.primary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        onPressed: () =>
+                                            widget.onAddSubcategory(parent),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                             ],
-                        ],
-                      ),
-                    ),
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
-              );
-            },
-          ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

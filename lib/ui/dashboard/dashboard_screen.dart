@@ -10,7 +10,9 @@ import '../../data/models/account.dart';
 import '../../data/models/category.dart';
 import '../../data/models/transaction_record.dart';
 import '../../providers/app_providers.dart';
+import '../transactions/category_picker_sheet.dart';
 import '../transactions/transaction_form_dialog.dart';
+import '../widgets/theme_picker_sheet.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({
@@ -103,6 +105,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       appBar: AppBar(
         title: const Text('Dashboard'),
         actions: [
+          IconButton(
+            tooltip: 'Change theme',
+            onPressed: () => showThemePickerSheet(context),
+            icon: const Icon(Icons.palette_outlined),
+          ),
+          IconButton(
+            tooltip: Theme.of(context).brightness == Brightness.dark
+                ? 'Switch to light mode'
+                : 'Switch to dark mode',
+            onPressed: () => ref
+                .read(themeSettingsProvider.notifier)
+                .toggleDarkLight(Theme.of(context).brightness),
+            icon: Icon(
+              Theme.of(context).brightness == Brightness.dark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+            ),
+          ),
+          const SizedBox(width: 4),
           _SyncStatusChip(
             syncState: syncState,
             onPressed: () {
@@ -238,11 +259,27 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       },
                     ),
                     const SizedBox(height: 24),
-                    Text(
-                      'Transactions',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Transactions',
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                        ),
+                        if (transactionsAsync.valueOrNull != null)
+                          Text(
+                            '${transactionsAsync.valueOrNull!.length} ${transactionsAsync.valueOrNull!.length == 1 ? 'record' : 'records'}',
+                            style:
+                                Theme.of(context).textTheme.labelMedium?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
                           ),
+                      ],
                     ),
                     const SizedBox(height: 10),
                     _FilterBar(
@@ -323,6 +360,24 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                       .onSurfaceVariant,
                                 ),
                           ),
+                          const SizedBox(height: 16),
+                          if (filter.hasActiveFilters)
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                _searchController.clear();
+                                ref
+                                    .read(transactionFilterProvider.notifier)
+                                    .state = const TransactionFilter();
+                              },
+                              icon: const Icon(Icons.clear_all_rounded),
+                              label: const Text('Clear Filters'),
+                            )
+                          else
+                            FilledButton.icon(
+                              onPressed: widget.onAddTransaction,
+                              icon: const Icon(Icons.add_rounded),
+                              label: const Text('Add First Record'),
+                            ),
                         ],
                       ),
                     ),
@@ -394,6 +449,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                         ? categoriesById[
                                             entry.items[i].categoryId]
                                         : null,
+                                    categoriesById: categoriesById,
                                     onTap: () => showTransactionFormModal(
                                       context,
                                       ref,
@@ -601,6 +657,16 @@ class _NetWorthHeroCard extends StatelessWidget {
                 label: 'Month Expense',
                 value: CurrencyFormatter.format(monthExpense),
               ),
+              _HeroMetricPill(
+                icon: (monthIncome - monthExpense) >= 0
+                    ? Icons.trending_up_rounded
+                    : Icons.trending_down_rounded,
+                label: 'Month Net',
+                value: CurrencyFormatter.format(
+                  monthIncome - monthExpense,
+                  showSign: true,
+                ),
+              ),
             ],
           ),
         ],
@@ -701,15 +767,24 @@ class _AccountCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(icon, size: 18, color: scheme.primary),
-                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? scheme.primary.withValues(alpha: 0.16)
+                          : scheme.primaryContainer.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, size: 16, color: scheme.primary),
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       item.account.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                     ),
                   ),
@@ -905,34 +980,43 @@ class _FilterBar extends StatelessWidget {
                 const SizedBox(width: 8),
               ],
               if (categories.isNotEmpty) ...[
-                PopupMenuButton<String?>(
-                  onSelected: (val) => onFilterChanged(
-                    val == null
-                        ? filter.copyWith(clearCategoryId: true)
-                        : filter.copyWith(categoryId: val),
+                FilterChip(
+                  avatar: const Icon(Icons.category_outlined, size: 16),
+                  label: Text(
+                    filter.categoryId == null
+                        ? 'Category'
+                        : categories
+                            .firstWhere(
+                              (c) => c.id == filter.categoryId,
+                              orElse: () => categories.first,
+                            )
+                            .name,
                   ),
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(value: null, child: Text('All categories')),
-                    for (final c in categories)
-                      PopupMenuItem(value: c.id, child: Text(c.name)),
-                  ],
-                  child: IgnorePointer(
-                    child: FilterChip(
-                      avatar: const Icon(Icons.category_outlined, size: 16),
-                      label: Text(
-                        filter.categoryId == null
-                            ? 'Category'
-                            : categories
-                                .firstWhere(
-                                  (c) => c.id == filter.categoryId,
-                                  orElse: () => categories.first,
-                                )
-                                .name,
-                      ),
-                      selected: filter.categoryId != null,
-                      onSelected: (_) {},
-                    ),
-                  ),
+                  selected: filter.categoryId != null,
+                  onSelected: (_) async {
+                    final picked = await showCategoryPickerModal(
+                      context,
+                      type: filter.type == 'income' || filter.type == 'expense'
+                          ? filter.type
+                          : null,
+                      selectedCategoryId: filter.categoryId,
+                      emptyOptionLabel: 'All categories',
+                      title: 'Filter by Category',
+                      allowQuickCreate: false,
+                    );
+                    if (picked != null) {
+                      onFilterChanged(
+                        picked.categoryId == null
+                            ? filter.copyWith(clearCategoryId: true)
+                            : filter.copyWith(categoryId: picked.categoryId),
+                      );
+                    }
+                  },
+                  onDeleted: filter.categoryId != null
+                      ? () => onFilterChanged(
+                            filter.copyWith(clearCategoryId: true),
+                          )
+                      : null,
                 ),
                 const SizedBox(width: 8),
               ],
@@ -980,12 +1064,14 @@ class _TransactionTile extends StatelessWidget {
     required this.record,
     required this.account,
     required this.category,
+    required this.categoriesById,
     required this.onTap,
   });
 
   final TransactionRecord record;
   final Account? account;
   final Category? category;
+  final Map<String, Category> categoriesById;
   final VoidCallback onTap;
 
   @override
@@ -1015,6 +1101,10 @@ class _TransactionTile extends StatelessWidget {
       icon = AppConstants.iconForKey(category?.icon);
     }
 
+    final categoryLabel = category != null
+        ? formatCategoryBreadcrumb(category!, categoriesById)
+        : null;
+
     final title = record.isTransfer
         ? (record.isTransferOut ? 'Transfer Out' : 'Transfer In')
         : (record.payee?.isNotEmpty == true
@@ -1023,14 +1113,17 @@ class _TransactionTile extends StatelessWidget {
 
     final subtitleParts = <String>[
       if (account != null) account!.name,
-      if (!record.isTransfer &&
-          record.payee?.isNotEmpty == true &&
-          category != null)
-        category!.name,
+      if (!record.isTransfer && categoryLabel != null)
+        (record.payee?.isNotEmpty == true
+            ? categoryLabel
+            : (category!.parentId != null &&
+                    categoriesById.containsKey(category!.parentId!)
+                ? categoriesById[category!.parentId!]!.name
+                : '')),
       if (record.paymentType != null && record.paymentType!.isNotEmpty)
         record.paymentType!,
       if (record.note != null && record.note!.isNotEmpty) record.note!,
-    ];
+    ].where((s) => s.isNotEmpty).toList(growable: false);
 
     final tags = record.labelList;
 

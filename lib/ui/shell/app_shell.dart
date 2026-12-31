@@ -8,6 +8,7 @@ import '../analytics/analytics_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../settings_import/settings_import_screen.dart';
 import '../transactions/transaction_form_dialog.dart';
+import '../widgets/theme_picker_sheet.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -129,16 +130,37 @@ class _AppShellState extends ConsumerState<AppShell> {
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 16),
-                    child: _RailSyncIndicator(
-                      extended: width >= 1120,
-                      syncState: syncState,
-                      onSync: () {
-                        if (syncState.auth.isSignedIn) {
-                          ref.read(syncControllerProvider.notifier).syncNow();
-                        } else {
-                          setState(() => _selectedIndex = 3);
-                        }
-                      },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (width >= 1120)
+                          SizedBox(
+                            width: 180,
+                            child: OutlinedButton.icon(
+                              onPressed: () => showThemePickerSheet(context),
+                              icon: const Icon(Icons.palette_outlined, size: 18),
+                              label: const Text('Themes'),
+                            ),
+                          )
+                        else
+                          IconButton(
+                            onPressed: () => showThemePickerSheet(context),
+                            tooltip: 'Themes & Appearance',
+                            icon: const Icon(Icons.palette_outlined),
+                          ),
+                        const SizedBox(height: 8),
+                        _RailSyncIndicator(
+                          extended: width >= 1120,
+                          syncState: syncState,
+                          onSync: () {
+                            if (syncState.auth.isSignedIn) {
+                              ref.read(syncControllerProvider.notifier).syncNow();
+                            } else {
+                              setState(() => _selectedIndex = 3);
+                            }
+                          },
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -173,8 +195,8 @@ class _AppShellState extends ConsumerState<AppShell> {
           ? FloatingActionButton.extended(
               heroTag: 'mobile-add-fab',
               onPressed: _openAddTransaction,
-              icon: const Icon(Icons.add),
-              label: const Text('Record'),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add Record'),
             )
           : null,
       bottomNavigationBar: NavigationBar(
@@ -240,6 +262,9 @@ class _RailSyncIndicator extends StatelessWidget {
 
     return OutlinedButton.icon(
       onPressed: busy ? null : onSync,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(180, 40),
+      ),
       icon: busy
           ? const SizedBox(
               width: 16,

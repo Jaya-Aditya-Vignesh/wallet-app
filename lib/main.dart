@@ -20,17 +20,19 @@ Future<void> main() async {
   );
 }
 
-class WalletCloneApp extends StatelessWidget {
+class WalletCloneApp extends ConsumerWidget {
   const WalletCloneApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeSettings = ref.watch(themeSettingsProvider);
+
     return MaterialApp(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
+      theme: AppTheme.light(palette: themeSettings.palette),
+      darkTheme: AppTheme.dark(palette: themeSettings.palette),
+      themeMode: themeSettings.mode,
       home: const AppShell(),
     );
   }

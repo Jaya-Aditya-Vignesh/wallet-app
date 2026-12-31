@@ -167,35 +167,66 @@ class _SummaryKpiRow extends StatelessWidget {
         ? ((summary.net / summary.income) * 100).clamp(-999, 100)
         : 0.0;
 
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        _KpiTile(
-          label: 'Income',
-          value: CurrencyFormatter.format(summary.income),
-          color: finance.income,
-          icon: Icons.south_west_rounded,
-        ),
-        _KpiTile(
-          label: 'Expense',
-          value: CurrencyFormatter.format(summary.expense),
-          color: finance.expense,
-          icon: Icons.north_east_rounded,
-        ),
-        _KpiTile(
-          label: 'Net Cash Flow',
-          value: CurrencyFormatter.format(summary.net, showSign: true),
-          color: summary.net >= 0 ? finance.income : finance.expense,
-          icon: Icons.trending_up_rounded,
-        ),
-        _KpiTile(
-          label: 'Savings Rate',
-          value: '${savingsRate.toStringAsFixed(1)}%',
-          color: Theme.of(context).colorScheme.primary,
-          icon: Icons.savings_outlined,
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tiles = [
+          _KpiTile(
+            label: 'Income',
+            value: CurrencyFormatter.format(summary.income),
+            color: finance.income,
+            icon: Icons.south_west_rounded,
+          ),
+          _KpiTile(
+            label: 'Expense',
+            value: CurrencyFormatter.format(summary.expense),
+            color: finance.expense,
+            icon: Icons.north_east_rounded,
+          ),
+          _KpiTile(
+            label: 'Net Cash Flow',
+            value: CurrencyFormatter.format(summary.net, showSign: true),
+            color: summary.net >= 0 ? finance.income : finance.expense,
+            icon: Icons.trending_up_rounded,
+          ),
+          _KpiTile(
+            label: 'Savings Rate',
+            value: '${savingsRate.toStringAsFixed(1)}%',
+            color: Theme.of(context).colorScheme.primary,
+            icon: Icons.savings_outlined,
+          ),
+        ];
+
+        if (constraints.maxWidth >= 720) {
+          return Row(
+            children: [
+              for (var i = 0; i < tiles.length; i++) ...[
+                Expanded(child: tiles[i]),
+                if (i < tiles.length - 1) const SizedBox(width: 12),
+              ],
+            ],
+          );
+        }
+
+        return Column(
+          children: [
+            Row(
+              children: [
+                Expanded(child: tiles[0]),
+                const SizedBox(width: 10),
+                Expanded(child: tiles[1]),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: tiles[2]),
+                const SizedBox(width: 10),
+                Expanded(child: tiles[3]),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -537,10 +568,14 @@ class _BreakdownRow extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
             child: Row(
               children: [
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                CircleAvatar(
+                  radius: 16,
+                  backgroundColor: color.withValues(alpha: 0.16),
+                  foregroundColor: color,
+                  child: Icon(
+                    AppConstants.iconForKey(item.iconKey),
+                    size: 17,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -857,6 +892,13 @@ class _MonthlyCashFlowCard extends StatelessWidget {
                       show: true,
                       drawVerticalLine: false,
                       horizontalInterval: maxY / 4,
+                      getDrawingHorizontalLine: (_) => FlLine(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .outlineVariant
+                            .withValues(alpha: 0.35),
+                        strokeWidth: 1,
+                      ),
                     ),
                     borderData: FlBorderData(show: false),
                     titlesData: FlTitlesData(
@@ -1004,7 +1046,14 @@ class _BalanceTrendCard extends StatelessWidget {
                     minY: minY - pad,
                     maxY: maxY + pad,
                     borderData: FlBorderData(show: false),
-                    gridData: const FlGridData(show: true, drawVerticalLine: false),
+                    gridData: FlGridData(
+                      show: true,
+                      drawVerticalLine: false,
+                      getDrawingHorizontalLine: (_) => FlLine(
+                        color: scheme.outlineVariant.withValues(alpha: 0.35),
+                        strokeWidth: 1,
+                      ),
+                    ),
                     titlesData: FlTitlesData(
                       topTitles: const AxisTitles(
                         sideTitles: SideTitles(showTitles: false),
