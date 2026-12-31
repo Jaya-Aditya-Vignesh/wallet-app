@@ -1,0 +1,40 @@
+name: wallet_clone
+description: "Offline-first personal finance & expense tracker (Wallet clone) for Android and Windows with Google Drive appDataFolder Delta Sync."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  flutter_riverpod: ^2.6.1
+  sqflite: ^2.4.1
+  sqflite_common_ffi: ^2.3.4+4
+  path_provider: ^2.1.5
+  path: ^1.9.0
+  uuid: ^4.5.1
+  intl: ^0.20.2
+  file_picker: ^8.1.7
+  csv: ^6.0.0
+  excel: ^4.0.6
+  fl_chart: ^0.70.2
+  googleapis: ^13.2.0
+  googleapis_auth: ^1.6.0
+  google_sign_in: ^6.2.2
+  http: ^1.2.2
+  crypto: ^3.0.6
+  url_launcher: ^6.3.1
+  collection: ^1.19.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/app_logo.png
